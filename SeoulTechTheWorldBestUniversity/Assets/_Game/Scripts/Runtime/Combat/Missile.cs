@@ -9,6 +9,7 @@ namespace Game.Combat
     /// 유도탄(풀 항목). Update가 없고 FireController가 활성 미사일마다 Step(dt)을 부른다(Playing일 때만).
     /// 프리팹은 씬 오브젝트를 참조할 수 없으므로 의존성(FireController)은 Launch로 받는다.
     /// Step 순서(10/3 결정):
+    ///   ⓪ dt = 0(히트스톱·일시정지)이면 아무것도 하지 않는다.
     ///   ① 목표가 없거나 죽었으면 ITargetProvider.TryGetFrontmost로 다시 고른다(복귀 중에도 매 프레임 → 적이 나타나면 즉시 추격).
     ///   ② 목표가 없으면 WaitingPosition으로 복귀 비행. 도착하면 host.Requeue(Power)(대기 자리가 차 있으면 소멸) 후 종료.
     ///   ③ 목표가 있으면 Homing 규칙으로 선회·전진(2D, z 무시). 속도 = MissileSpeedRatioPerSec × 전장 높이(매 프레임 읽음).
@@ -47,10 +48,19 @@ namespace Game.Combat
             Retarget();
         }
 
-        /// <summary>한 프레임 구동. FireController만 부른다. false = 끝났으니 풀에 반환해 달라는 뜻(출격 전에도 false).</summary>
+        /// <summary>
+        /// 한 프레임 구동. FireController만 부른다. false = 끝났으니 풀에 반환해 달라는 뜻(출격 전에도 false).
+        /// dt = 0(히트스톱·일시정지)이면 아무것도 하지 않고 true(이동·재지정·피격 없음, 10/3 결정).
+        /// </summary>
+        /// <param name="dt">경과 시간(초). scaled dt</param>
+        /// <exception cref="ArgumentOutOfRangeException">dt가 0 미만이거나 NaN·무한대</exception>
         public bool Step(float dt)
         {
+            if (!(dt >= 0f) || float.IsInfinity(dt))
+                throw new ArgumentOutOfRangeException(nameof(dt), dt,
+                    "[Combat] Missile.Step의 dt는 0 이상의 유한한 값이어야 합니다. FireController가 Time.deltaTime을 그대로 넘기는지 확인하세요.");
             if (host == null) return false;
+            if (dt == 0f) return true;
 
             // ①
             if (!IsAlive(target)) Retarget();
