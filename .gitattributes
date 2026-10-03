@@ -9,3 +9,6 @@ SeoulTechTheWorldBestUniversity/Assets/_Game/Art/T05/Fonts/*-OFL.txt -text
 SeoulTechTheWorldBestUniversity/Assets/_Game/Art/Enemies/Roboto-LICENSE.txt -text
 SeoulTechTheWorldBestUniversity/Assets/_Game/Art/Enemies/Roboto-Original-Notices.txt -text
 "SeoulTechTheWorldBestUniversity/Assets/TextMesh Pro/Fonts/LiberationSans - OFL.txt" -text
+
+# Shell scripts must keep LF on Windows checkouts (core.autocrlf=true adds CR and breaks Git Bash).
+*.sh text eol=lf
