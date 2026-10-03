@@ -19,6 +19,19 @@ namespace Game.Tests.CombatTests
             Assert.That(step.Arrived, Is.False);
         }
 
+        [TestCase(0.1f, 0.1f)]
+        [TestCase(0f, 0f)]
+        public void Step_DtZeroWithinArriveDistance_StaysWithoutArriving(float targetX, float targetY)
+        {
+            // 히트스톱·일시정지(dt = 0) 동안은 도착 거리 안이어도(목표 위치 그대로여도) 도착하지 않는다(10/3 결정).
+            HomingStep step = Homing.Step(0f, 0f, 30f, targetX, targetY, 10f, 90f, 0.3f, 0f);
+
+            Assert.That(step.Arrived, Is.False);
+            Assert.That(step.X, Is.EqualTo(0f));
+            Assert.That(step.Y, Is.EqualTo(0f));
+            Assert.That(step.HeadingDeg, Is.EqualTo(30f).Within(Tolerance));
+        }
+
         [TestCase(0f, 10f, 0f, 0f, 1f)]
         [TestCase(10f, 10f, -45f, 0.70710677f, 0.70710677f)]
         public void Step_TurnWithinRate_FacesTargetAndMovesBySpeedTimesDt(
@@ -64,7 +77,7 @@ namespace Game.Tests.CombatTests
             Assert.That(step.Y, Is.EqualTo(1f));
         }
 
-        [TestCase(0f)]
+        [TestCase(0.01f)]
         [TestCase(1f)]
         public void Step_AlreadyWithinArriveDistance_ArrivesWithoutMoving(float dt)
         {
@@ -95,6 +108,7 @@ namespace Game.Tests.CombatTests
         [TestCase(0f, 0f, 1f, 90f, -0.1f, 0.1f)]
         [TestCase(0f, 0f, 1f, 90f, 0.3f, -0.1f)]
         [TestCase(0f, 0f, 1f, 90f, 0.3f, float.NaN)]
+        [TestCase(0f, 0f, 1f, 90f, 0.3f, float.PositiveInfinity)]
         public void Step_InvalidArguments_ThrowsArgumentOutOfRange(
             float x, float headingDeg, float speed, float turnDegPerSec, float arriveDistance, float dt)
         {
