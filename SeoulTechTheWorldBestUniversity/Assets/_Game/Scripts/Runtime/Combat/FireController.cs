@@ -239,22 +239,20 @@ namespace Game.Combat
         /// 탄약 소모 성공 → 위력 → 대기열(가득 차면 큰 쪽만 남음) / 실패 → 불발.
         /// 발행 순서: Fired 또는 Misfired → (MissileDiscarded) → FireTimerReset → MissileQueueChanged(바뀐 때만) → FireNowAvailabilityChanged(바뀐 때만).
         /// </summary>
+        /// <exception cref="InvalidOperationException">IPowerFormula.PowerOf가 1 미만을 돌려줌(IPowerFormula 계약 위반)</exception>
         private void Fire()
         {
             if (ammo.TryConsume(out int level))
             {
                 int power = formula.PowerOf(level);
+                // IPowerFormula 계약: level ≥ 1이면 1 이상. 잘못된 level(빈 칸)은 PowerOf가 먼저 예외로 막는다.
                 if (power < 1)
-                {
-                    // 설정 오류(PowerFormula의 config 누락, level ≤ 0 등). 블록은 이미 소모됐지만 대기열에 넣지 않고 Fired도 내지 않는다.
-                    Debug.LogError($"[Combat] 레벨 {level} 블록의 위력이 {power}입니다(1 이상이어야 함). PowerFormula 설정을 확인하세요.", this);
-                }
-                else
-                {
-                    queue.TryEnqueue(power, out int discarded);
-                    EventManager.RaiseFired(power, level);
-                    if (discarded > 0) EventManager.RaiseMissileDiscarded(discarded);
-                }
+                    throw new InvalidOperationException(
+                        $"[Combat] IPowerFormula.PowerOf({level})가 {power}를 돌려줬습니다. level ≥ 1이면 1 이상이어야 합니다(IPowerFormula 계약). " +
+                        "FireController의 powerFormula에 연결한 구현을 확인하세요.");
+                queue.TryEnqueue(power, out int discarded);
+                EventManager.RaiseFired(power, level);
+                if (discarded > 0) EventManager.RaiseMissileDiscarded(discarded);
             }
             else
             {
