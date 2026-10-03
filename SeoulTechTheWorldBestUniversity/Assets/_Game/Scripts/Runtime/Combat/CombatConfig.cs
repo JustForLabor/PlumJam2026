@@ -1,0 +1,85 @@
+using UnityEngine;
+
+namespace Game.Combat
+{
+    /// <summary>
+    /// 발사·출격·미사일·위력 튜닝값. 에셋 위치는 Data/Combat/CombatConfig.asset.
+    /// 수치 변경은 A 승인 후 반영한다(10/3 결정).
+    /// </summary>
+    [CreateAssetMenu(menuName = "Game/Combat/CombatConfig", fileName = "CombatConfig")]
+    public sealed class CombatConfig : ScriptableObject
+    {
+        [Header("발사")]
+        [Tooltip("자동 발사 주기(초).")]
+        [SerializeField] private float fireInterval = 2f;
+
+        [Tooltip("즉시 발사 최소 간격(초). 마지막 발사·불발 뒤 이만큼 지나야 즉시 발사 가능.")]
+        [SerializeField] private float minManualInterval = 0.3f;
+
+        [Header("대기·출격")]
+        [Tooltip("대기 미사일이 차례로 출격하는 간격(초).")]
+        [SerializeField] private float launchInterval = 0.1f;
+
+        [Tooltip("포대 위 대기 미사일 최대 수. 가득 차면 위력이 큰 쪽만 남는다. 0 = 상한 없음. 상점 강화로 늘릴 수 있음.")]
+        [SerializeField] private int maxWaiting = 1;
+
+        [Tooltip("대기 슬롯 0 위치 = 포대 위치 + 이 값(월드 유닛).")]
+        [SerializeField] private Vector2 waitingOffset = new Vector2(0f, 0.6f);
+
+        [Tooltip("대기 슬롯 사이 간격(월드 유닛).")]
+        [SerializeField] private float waitingSlotSpacing = 0.35f;
+
+        [Header("미사일")]
+        [Tooltip("초당 이동 거리 = 이 값 × 전장 높이(BattlefieldWorld.height).")]
+        [SerializeField] private float missileSpeedRatioPerSec = 1.5f;
+
+        [Tooltip("초당 최대 선회 각도(도). 낮으면 가까운 목표 주위를 맴돌 수 있다(선회 반경 = 속도 / 각속도).")]
+        [SerializeField] private float missileTurnDegPerSec = 720f;
+
+        [Tooltip("이 거리(월드 유닛) 안이면 도착.")]
+        [SerializeField] private float arriveDistance = 0.3f;
+
+        [Header("위력")]
+        [Tooltip("기본 데미지(강화 0레벨).")]
+        [SerializeField] private int baseDamage = 1;
+
+        [Tooltip("기본 데미지 강화 1레벨당 증가량. 상점 수치와 함께 확정.")]
+        [SerializeField] private int baseDamagePerUpgradeLevel = 1;
+
+        [Tooltip("배율표. 인덱스 = level − 1. 표보다 높은 레벨은 마지막 값에서 레벨마다 2배.")]
+        [SerializeField] private int[] multiplierByLevel = { 1, 2, 4, 8, 16, 32, 64 };
+
+        public float FireInterval => fireInterval;
+        public float MinManualInterval => minManualInterval;
+        public float LaunchInterval => launchInterval;
+        public int MaxWaiting => maxWaiting;
+        public Vector2 WaitingOffset => waitingOffset;
+        public float WaitingSlotSpacing => waitingSlotSpacing;
+        public float MissileSpeedRatioPerSec => missileSpeedRatioPerSec;
+        public float MissileTurnDegPerSec => missileTurnDegPerSec;
+        public float ArriveDistance => arriveDistance;
+        public int BaseDamage => baseDamage;
+        public int BaseDamagePerUpgradeLevel => baseDamagePerUpgradeLevel;
+
+        /// <summary>배율표 복사본으로 만든다(에셋 원본 보호).</summary>
+        public DamageCalculator CreateCalculator() => new DamageCalculator(multiplierByLevel);
+
+        private void OnValidate()
+        {
+            fireInterval = Mathf.Max(0.05f, fireInterval);
+            minManualInterval = Mathf.Max(0f, minManualInterval);
+            launchInterval = Mathf.Max(0f, launchInterval);
+            maxWaiting = Mathf.Max(0, maxWaiting);
+            waitingSlotSpacing = Mathf.Max(0f, waitingSlotSpacing);
+            missileSpeedRatioPerSec = Mathf.Max(0.01f, missileSpeedRatioPerSec);
+            missileTurnDegPerSec = Mathf.Max(1f, missileTurnDegPerSec);
+            arriveDistance = Mathf.Max(0.01f, arriveDistance);
+            baseDamage = Mathf.Max(1, baseDamage);
+            baseDamagePerUpgradeLevel = Mathf.Max(0, baseDamagePerUpgradeLevel);
+            if (multiplierByLevel == null || multiplierByLevel.Length == 0)
+                multiplierByLevel = new[] { 1 };
+            for (int i = 0; i < multiplierByLevel.Length; i++)
+                multiplierByLevel[i] = Mathf.Max(1, multiplierByLevel[i]);
+        }
+    }
+}
