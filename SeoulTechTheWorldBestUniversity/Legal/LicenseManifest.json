@@ -1,0 +1,286 @@
+{
+    "VerifiedDate":  "2026-10-03",
+    "LicenseFiles":  [
+                         {
+                             "SourcePath":  "Assets/_Game/Art/T05/Fonts/Pretendard-OFL.txt",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/Pretendard-OFL.txt",
+                             "Sha256":  "82E9C8A4B203261F10DDBA1296422D64914FF3D4B7BD8A12896D03F0F088D70A"
+                         },
+                         {
+                             "SourcePath":  "Assets/_Game/Art/T05/Fonts/BlackOpsOne-OFL.txt",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/BlackOpsOne-OFL.txt",
+                             "Sha256":  "F67CA4A200424868EE8FCD5464D7B35AC1CBF7723F6BFDBD19A8524689FAB9A8"
+                         },
+                         {
+                             "SourcePath":  "Assets/TextMesh Pro/Fonts/LiberationSans - OFL.txt",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/LiberationSans-OFL.txt",
+                             "Sha256":  "37F8552E9A874EC10710DC0EDE6A9ADF168E6609FBD02A507F35629373B85A48"
+                         },
+                         {
+                             "SourcePath":  "Assets/_Game/Art/Enemies/Roboto-LICENSE.txt",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/Roboto-Apache-2.0.txt",
+                             "Sha256":  "CFC7749B96F63BD31C3C42B5C471BF756814053E847C10F3EB003417BC523D30"
+                         },
+                         {
+                             "SourcePath":  "Assets/_Game/Art/Enemies/Roboto-Original-Notices.txt",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/Roboto-Original-Notices.txt",
+                             "Sha256":  "469B17A0244A34573FA992CDA126A483F621EFF941245BC02D7877A93459742B"
+                         },
+                         {
+                             "SourcePath":  "Legal/Unity-Companion-License.txt",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/Unity-Companion-License.txt",
+                             "Sha256":  "66B6F5CA02170DE4426753CC4D915054E1C216C88AB7EAF3B5DEA5766786225A"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.2d.animation@494a3b4e73a9/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.2d.animation@494a3b4e73a9-LICENSE.md",
+                             "Sha256":  "8FED8A73314CE7CBDB7E29F62C15AA59A423B338B1538D69F6C118B59CAD30C7"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.2d.animation@494a3b4e73a9/Third Party Notices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.2d.animation@494a3b4e73a9-Third-Party-Notices.md",
+                             "Sha256":  "6F02E6F1B16DF2A0B1290B2631C1E9C242C351308D23F79449FFD836DB86A2E5"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.2d.aseprite@1f731787b516/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.2d.aseprite@1f731787b516-LICENSE.md",
+                             "Sha256":  "1672B1571FBD5B0675833BC732D1C28F5B8B2E1870532940E66F4FD2CEEBABEF"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.2d.common@bb1fc9b3d81b/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.2d.common@bb1fc9b3d81b-LICENSE.md",
+                             "Sha256":  "675C5D9491E347CBBAB1397047911590DF8011BABBE3827B8E284947A2EE8B32"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.2d.common@bb1fc9b3d81b/Third Party Notices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.2d.common@bb1fc9b3d81b-Third-Party-Notices.md",
+                             "Sha256":  "58A289404145A3B30C8C3BBC8F4807D3CBE495A72A5BC50896258E21F5506A4E"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.2d.pixel-perfect@e3ae982b672d/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.2d.pixel-perfect@e3ae982b672d-LICENSE.md",
+                             "Sha256":  "559BB9D355A89BD09702103FAB16E98A8383EC665EF606A95EA2A8401868C430"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.2d.psdimporter@676bae148e11/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.2d.psdimporter@676bae148e11-LICENSE.md",
+                             "Sha256":  "FC89D9C56BB3BE0816AD0D04B80D1FCA6723F01413F6DBB42759B825564DC282"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.2d.psdimporter@676bae148e11/Third Party Notices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.2d.psdimporter@676bae148e11-Third-Party-Notices.md",
+                             "Sha256":  "382BCEE01F8C41D58A0F7C8D11800F9D42C03B44A1F3509E762049EFFE658E37"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.2d.sprite@072d7bd355e5/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.2d.sprite@072d7bd355e5-LICENSE.md",
+                             "Sha256":  "0A17BBD475505EFE813BF30E6A613FA5DBC9935EDCDCF4CE7C37D521382A839D"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.2d.spriteshape@9e35352ae135/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.2d.spriteshape@9e35352ae135-LICENSE.md",
+                             "Sha256":  "A0098CF18ACBD76B7DE2DD4F5FE1AAACAE9619577F1D998B48F11742EE2E8802"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.2d.spriteshape@9e35352ae135/Third Party Notices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.2d.spriteshape@9e35352ae135-Third-Party-Notices.md",
+                             "Sha256":  "5505B95620A9B8EC1E3311F750B123AD3546AF19D71A54A646A4EA64CC38832F"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.2d.tilemap.extras@13634da7dbe0/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.2d.tilemap.extras@13634da7dbe0-LICENSE.md",
+                             "Sha256":  "51CBC11999E5F1B3EC83090660C69FA8C35E95FCF9CA807EDD649C51FF0A16A5"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.2d.tilemap.extras@13634da7dbe0/Third Party Notices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.2d.tilemap.extras@13634da7dbe0-Third-Party-Notices.md",
+                             "Sha256":  "D4DE5998983F32C55C1ABABDAC898CE665CC67EAB5CC5FDF3B2312898B597C15"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.2d.tilemap@91afae292a4e/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.2d.tilemap@91afae292a4e-LICENSE.md",
+                             "Sha256":  "0F99A50B84C772F37F24C792BD12FE9C756A3A8D38063C8A21F9AB08BB0758A6"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.2d.tilemap@91afae292a4e/Third Party Notices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.2d.tilemap@91afae292a4e-Third-Party-Notices.md",
+                             "Sha256":  "F3F681FCA1749B3A37FA9FDE7A96E068AF0F8035C05B090952542D5F38846699"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.burst@7a907cf5a459/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.burst@7a907cf5a459-LICENSE.md",
+                             "Sha256":  "9BD567D6DE754AB7396A8E3022758C617B78D7115BF1585BDB29AE0DE464D059"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.burst@7a907cf5a459/Third Party Notices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.burst@7a907cf5a459-Third-Party-Notices.md",
+                             "Sha256":  "01B366462DA89D104FC7DB01309B69DE07CEE05400EC429E2EA9E4C23FA5F085"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.collab-proxy@4628d2ba6ea4/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.collab-proxy@4628d2ba6ea4-LICENSE.md",
+                             "Sha256":  "5DF34C3570740990614C70DB227189636BAFDD43D5486E49E5FC5F0482FD07FA"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.collab-proxy@4628d2ba6ea4/Third Party Notices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.collab-proxy@4628d2ba6ea4-Third-Party-Notices.md",
+                             "Sha256":  "8E044F986EB0FB51B93452C5C350B41677C4E132DFEB9B0B278A4B9B9615A895"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.collections@56bff8827a7e/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.collections@56bff8827a7e-LICENSE.md",
+                             "Sha256":  "4947F647C031B0FEC440237F8136386A606DD998089BB1DF67316EE693F568F5"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.ext.nunit@60ef35ffd3cd/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.ext.nunit@60ef35ffd3cd-LICENSE.md",
+                             "Sha256":  "04215DD30E968D6AAF3F8FC33C59C40C18B807757AFDBFCBD92326A8E2B59D36"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.ext.nunit@60ef35ffd3cd/Third Party Notices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.ext.nunit@60ef35ffd3cd-Third-Party-Notices.md",
+                             "Sha256":  "B379445822CE50A9BEF8347476DB35807D6D289CF1B908A4EC0093CF84F83F2B"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.ide.rider@7921be93db40/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.ide.rider@7921be93db40-LICENSE.md",
+                             "Sha256":  "79C8E4E973D98FC113B81A602B6B74BC0F907377E106ABA50642FDD5BB9F2CB6"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.ide.visualstudio@8140e851d83e/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.ide.visualstudio@8140e851d83e-LICENSE.md",
+                             "Sha256":  "EAE70EF527A43FBF4E0E9B06BFFD43B354B0D4BDE39FAC13B50ADF68B2B87E6D"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.ide.visualstudio@8140e851d83e/ThirdPartyNotices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.ide.visualstudio@8140e851d83e-ThirdPartyNotices.md",
+                             "Sha256":  "08F3213E8B9842A65A58BCC6893A9EEDCFB47BB74C89C5764627B7CC3E1A2763"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.inputsystem@e2c83221d2dc/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.inputsystem@e2c83221d2dc-LICENSE.md",
+                             "Sha256":  "419718E59CD6C1F9C3ED80BD004394504BED368C23AD8665CCE1792A33C8A02C"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.mathematics@8017b507cc74/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.mathematics@8017b507cc74-LICENSE.md",
+                             "Sha256":  "5B1A26FF2CA6E6E7D9FD2B6DF151E1A43C671FDF49C05DCEE1227F20DCF25FDE"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.multiplayer.center@f3fb577b3546/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.multiplayer.center@f3fb577b3546-LICENSE.md",
+                             "Sha256":  "E6522FC3E87017B4950060C58FAC8478ECC96BA84CE48F4678B73DC1289D6C03"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.multiplayer.center@f3fb577b3546/Third Party Notices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.multiplayer.center@f3fb577b3546-Third-Party-Notices.md",
+                             "Sha256":  "85105D078CA8CDCD75FBB5E7DDB75D5B569F0E20270D3B9F387F37C30130B720"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.nuget.mono-cecil@ecb9724e46ff/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.nuget.mono-cecil@ecb9724e46ff-LICENSE.md",
+                             "Sha256":  "76101254034FBEA9AFC4169E98CE15382B0F130E3BF15E7DA1CA599D940E1CDA"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.nuget.mono-cecil@ecb9724e46ff/Third Party Notices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.nuget.mono-cecil@ecb9724e46ff-Third-Party-Notices.md",
+                             "Sha256":  "99966D24B32096A2A1963D9CCEC993CF1C729FAFD359179EE727762B2DD2B4BA"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.nuget.newtonsoft-json@74deb55db2a0/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.nuget.newtonsoft-json@74deb55db2a0-LICENSE.md",
+                             "Sha256":  "A5177BFECFEA04D225E4A26A631DB86721A03B4080350867847E71DC26B44F85"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.nuget.newtonsoft-json@74deb55db2a0/Third Party Notices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.nuget.newtonsoft-json@74deb55db2a0-Third-Party-Notices.md",
+                             "Sha256":  "F07D2EA4AF53FD1C9800B345BB4FBFA3AB0181D8C87625D6C265CD65142DF097"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.pipeline@62c08c808737/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.pipeline@62c08c808737-LICENSE.md",
+                             "Sha256":  "35D72ABFDAEC2A1A80A565885EF9A92F10F78DE3266CE769F9A76C17C9C45DBF"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.pipeline@62c08c808737/Third Party Notices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.pipeline@62c08c808737-Third-Party-Notices.md",
+                             "Sha256":  "EDB1F62B93337299B1C1F94282026D36B7DA976F3201588BD772E6B0E7F2B3DD"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.rendering.light-transport@307bc27a498f/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.rendering.light-transport@307bc27a498f-LICENSE.md",
+                             "Sha256":  "F5BD6EFBAE67DDC0270271595203156E0D25C73725B184561B49A76BEBE60BE9"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.rendering.light-transport@307bc27a498f/THIRD PARTY NOTICES.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.rendering.light-transport@307bc27a498f-THIRD-PARTY-NOTICES.md",
+                             "Sha256":  "FDFACC9A242BDA05B26EACE324033B467B7D70E83A2761CD03337B612AFFC339"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.render-pipelines.core@1c27dfa04d8a/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.render-pipelines.core@1c27dfa04d8a-LICENSE.md",
+                             "Sha256":  "39691ADC5FDAF614D951F53637E22501BAF46FCC535A69AB8A21EBAA8B9E9CB4"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.render-pipelines.universal@087c6d6dbb7d/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.render-pipelines.universal@087c6d6dbb7d-LICENSE.md",
+                             "Sha256":  "4BE520A425E06C8DE56FA8AEE1CE957CFE610406456278172A2D18B7C388C2CF"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.render-pipelines.universal@087c6d6dbb7d/Third Party Notices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.render-pipelines.universal@087c6d6dbb7d-Third-Party-Notices.md",
+                             "Sha256":  "0652509DFC81A1A3D9E037E59BD047B305155FC5C4ABEEF69E2FC078488035FD"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.render-pipelines.universal-config@fa63c96d3e1a/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.render-pipelines.universal-config@fa63c96d3e1a-LICENSE.md",
+                             "Sha256":  "FA2DCBC8FF967F49342C6C61854909BA4BBCC70B27F07D25538B8EAF7BE5BE3C"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.searcher@1e17ce91558d/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.searcher@1e17ce91558d-LICENSE.md",
+                             "Sha256":  "9086CF20EDE8C45E5C1FEC53884C852459E55681F3BB88ADA7C8850A975D6854"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.shadergraph@608f316e1f48/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.shadergraph@608f316e1f48-LICENSE.md",
+                             "Sha256":  "364B0C08B7FE15B70C4777DCCB26FC21D02AE831C2F707DBE29879AC15ECE353"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.test-framework.performance@fb0dc592af8b/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.test-framework.performance@fb0dc592af8b-LICENSE.md",
+                             "Sha256":  "3332946D6BF69C72C5072D7666EF177A2EC55F561505BF65EDE2016ECB987761"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.test-framework.performance@fb0dc592af8b/Third Party Notices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.test-framework.performance@fb0dc592af8b-Third-Party-Notices.md",
+                             "Sha256":  "69552F7D5DDC54772ABE2710F452339BAA3A531505E0472B5FA75D161ED149FD"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.test-framework@5ac417e07314/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.test-framework@5ac417e07314-LICENSE.md",
+                             "Sha256":  "A81F6A308667016FCFA6B907860CB0EC0CD20CE4E74925297087AA7BAA611091"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.timeline@c58b4ee65782/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.timeline@c58b4ee65782-LICENSE.md",
+                             "Sha256":  "73111EF76BD8A502C29B167865620DE787AF612B5F0BA6B3A517ADE3B9519853"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.ugui@9496653a3df6/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.ugui@9496653a3df6-LICENSE.md",
+                             "Sha256":  "6550A14445E6C2116213B2419C4C28B75BE4B99039AFC8D091CED3192624390C"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.visualscripting@1b53f46e931b/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.visualscripting@1b53f46e931b-LICENSE.md",
+                             "Sha256":  "1DA06AB5883775BAA96503D819B3161A26506F00F17180172E2BC2766EAD02F7"
+                         },
+                         {
+                             "SourcePath":  "Library/PackageCache/com.unity.visualscripting@1b53f46e931b/Third Party Notices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.visualscripting@1b53f46e931b-Third-Party-Notices.md",
+                             "Sha256":  "EF3BCAC0CD91C81CD4F17F3830D6991624B778C6C3FA3E41BD3FFC646D945763"
+                         }
+                     ],
+    "NoticeSha256":  "190F8566C855643A8E6665C5D0A398F24E9230E4070CAE5C143EE2750D9A45A2"
+}
