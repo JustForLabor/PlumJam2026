@@ -170,7 +170,7 @@ cmd_publish() {
   git -C "$top" fetch -q origin main
   git -C "$top" merge-base --is-ancestor HEAD origin/main || die "HEAD $head가 origin/main에 들어 있지 않습니다. main에 병합된 커밋에 태그를 겁니다."
   local title notes
-  if [[ $ver == 1.0 ]]; then title="PlumJam v$ver (최종)"; else title="PlumJam v$ver (RC)"; fi
+  if [[ $ver == 1.0 ]]; then title="머지 블래스터 v$ver"; else title="머지 블래스터 v$ver (RC)"; fi
   notes="빌드 커밋 $head · $(basename "$apk") · 일반 빌드(Development 끔), debug 서명(사이드로드 설치용)"
   say "태그 $tag → $head, Release '$title'에 $(basename "$apk") 첨부"
   run git -C "$top" tag -a "$tag" -m "$title" HEAD
