@@ -43,18 +43,17 @@ namespace Game.Feedback
             }
             _settings = Instantiate(settings);
 
-            // 설정 SO 입력 경계: 머지음 값(빈 mergeScale, minPitch > maxPitch 등)이 잘못되면 첫 머지에서 터지기 전에 알리고 꺼진다.
-            // 검사는 AudioMath.MergePitch가 하므로 기준 음을 한 번 계산해 본다.
+            // 설정 SO 입력 경계: 머지음 값(빈 mergeScale, minPitch > maxPitch 등)이 잘못되면 첫 머지를 기다리지 않고 여기서 예외로 멈춘다(10/4 오류 처리 원칙).
+            // 검사는 AudioMath.MergePitch가 하므로 기준 음을 한 번 계산해 본다. 복사본을 비워 두므로 이어지는 OnEnable도 RequireInitialized에서 막힌다.
             try
             {
                 MergePitch(1, 0);
             }
             catch (ArgumentException e)
             {
-                Debug.LogError($"[Feedback] FeedbackDirector: {settings.name}의 머지음 설정이 잘못되었습니다. {e.Message}", this);
                 Destroy(_settings);
                 _settings = null;
-                enabled = false;
+                throw new InvalidOperationException($"[Feedback] FeedbackDirector: {settings.name}의 머지음 설정이 잘못되었습니다. {e.Message}", e);
             }
         }
 
