@@ -5754,7 +5754,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: PLUM JAM
+  m_text: "\uBA38\uC9C0 \uBE14\uB798\uC2A4\uD130"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 5912d92ae3da46642a69b79e56edf363, type: 2}
   m_sharedMaterial: {fileID: 3728816414078034150, guid: 5912d92ae3da46642a69b79e56edf363, type: 2}
