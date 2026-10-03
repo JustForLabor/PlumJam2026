@@ -7,8 +7,8 @@ namespace Game.Craft
     /// <summary>탄약으로 소모할 블록을 고르는 기준.</summary>
     public enum AmmoConsumeRule
     {
-        Highest,
-        Lowest
+        Highest = 0,
+        Lowest = 1
     }
 
     /// <summary>

@@ -33,7 +33,7 @@ namespace Game.Craft
         private float _moveTime;
         private float _moveDuration;
 
-        private enum ScaleAnim { None, Spawn, Pop }
+        private enum ScaleAnim { None = 0, Spawn = 1, Pop = 2 }
         private ScaleAnim _scaleAnim;
         private float _scaleTime;
         private float _scaleDuration;
