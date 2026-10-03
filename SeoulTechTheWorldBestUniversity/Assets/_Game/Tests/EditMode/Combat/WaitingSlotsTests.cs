@@ -7,10 +7,19 @@ namespace Game.Tests.CombatTests
     public class WaitingSlotsTests
     {
         [TestCase(-0.01f)]
-        [TestCase(float.NaN)]
-        public void VisibleCount_NegativeOrNaNHeight_ReturnsZero(float availableHeight)
+        [TestCase(-1000f)]
+        public void VisibleCount_NegativeHeight_ReturnsZero(float availableHeight)
         {
+            // 음수 = 슬롯 0부터 방어선 위라 공간이 없다(정상).
             Assert.That(WaitingSlots.VisibleCount(availableHeight, 0.35f, 4), Is.EqualTo(0));
+        }
+
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        [TestCase(float.NegativeInfinity)]
+        public void VisibleCount_NaNOrInfiniteHeight_ThrowsArgumentOutOfRange(float availableHeight)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => WaitingSlots.VisibleCount(availableHeight, 0.35f, 4));
         }
 
         [TestCase(0f, 1)]
@@ -30,12 +39,27 @@ namespace Game.Tests.CombatTests
             Assert.That(WaitingSlots.VisibleCount(100f, 0.35f, capacityOfViews), Is.EqualTo(capacityOfViews));
         }
 
-        [TestCase(0f)]
+        [Test]
+        public void VisibleCount_ZeroSpacing_ReturnsOne()
+        {
+            // 간격 0 = 모든 슬롯이 같은 자리(정상).
+            Assert.That(WaitingSlots.VisibleCount(5f, 0f, 3), Is.EqualTo(1));
+        }
+
         [TestCase(-1f)]
         [TestCase(float.NaN)]
-        public void VisibleCount_NonPositiveOrNaNSpacing_ReturnsOne(float spacing)
+        [TestCase(float.PositiveInfinity)]
+        [TestCase(float.NegativeInfinity)]
+        public void VisibleCount_NegativeNaNOrInfiniteSpacing_ThrowsArgumentOutOfRange(float spacing)
         {
-            Assert.That(WaitingSlots.VisibleCount(5f, spacing, 3), Is.EqualTo(1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => WaitingSlots.VisibleCount(5f, spacing, 3));
+        }
+
+        [Test]
+        public void VisibleCount_InvalidSpacingWithNoRoom_StillThrows()
+        {
+            // 공간이 없어(높이 음수) 답이 0이어도 잘못된 간격은 숨기지 않는다.
+            Assert.Throws<ArgumentOutOfRangeException>(() => WaitingSlots.VisibleCount(-1f, float.NaN, 3));
         }
 
         [Test]

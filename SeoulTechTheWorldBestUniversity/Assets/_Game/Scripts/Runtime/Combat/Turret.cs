@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using Game.Core;
 using TMPro;
 using UnityEngine;
@@ -12,6 +13,7 @@ namespace Game.Combat
     ///   대기 슬롯: 슬롯 i = FireController.WaitingPosition + (0, WaitingSlotSpacing × i)에 위력 숫자와 함께 놓는다.
     ///     위 여유 높이에 들어가는 슬롯만 보이고(WaitingSlots.VisibleCount), 넘친 대기 수는 overflowLabel에 "+N".
     /// IPlayfield 값은 해상도·Safe Area에 따라 바뀌므로 캐시하지 않고 매 프레임 읽는다.
+    /// Awake 연결 검증에 실패해 꺼진 뒤 다시 켜지면 OnEnable·LateUpdate가 InvalidOperationException을 낸다.
     /// </summary>
     public sealed class Turret : MonoBehaviour
     {
@@ -51,6 +53,7 @@ namespace Game.Combat
 
         private IPlayfield field;
         private ITargetProvider targetProvider;
+        private bool initialized;       // Awake 연결 검증을 통과했는지
         private bool slotsDirty = true;
         private int visibleSlots = -1;  // 마지막으로 반영한 보이는 슬롯 수
         private int shownSlots;         // 켜 둔 슬롯 수 = min(대기 수, visibleSlots)
@@ -67,11 +70,18 @@ namespace Game.Combat
                       & Require(barrel != null, "barrel");
             for (int i = 0; i < slots.Length; i++)
                 ok &= Require(slots[i].root != null, $"slots[{i}].root");
-            if (!ok) enabled = false;
+            if (!ok)
+            {
+                enabled = false;
+                return;
+            }
+            initialized = true;
         }
 
         private void OnEnable()
         {
+            // Awake가 검증 실패로 끈 뒤에는 Unity가 OnEnable을 부르지 않는다. 그런데도 누가 다시 켰으면 조용히 넘기지 않는다.
+            RequireInitialized();
             EventManager.MissileQueueChanged += OnMissileQueueChanged;
             EventManager.Fired += OnFired;
             // 켜질 때 한 번 갱신한다. FireController·IPlayfield는 LateUpdate에서 읽는다(OnEnable은 구독만).
@@ -97,6 +107,8 @@ namespace Game.Combat
 
         private void LateUpdate()
         {
+            // OnEnable에서 예외가 나도 컴포넌트는 켜진 채라 LateUpdate가 불린다. 비어 있는 연결로 NullReference를 내기 전에 원인을 알린다.
+            RequireInitialized();
             if (followPlayfield) transform.position = field.TurretPosition;
             Aim();
             UpdateSlots();
@@ -104,10 +116,11 @@ namespace Game.Combat
 
         // 선두 적이 있으면 그쪽, 없으면 정면(위, 각도 0)으로 돌린다(2D, Z축).
         // barrel 스프라이트는 회전 0일 때 위(+Y)를 향한다고 가정한다.
+        // true인데 대상이 null·파괴·죽음이면 ITargetProvider 계약 위반이라 FrontmostTarget이 예외를 낸다.
         private void Aim()
         {
             float goal = 0f;
-            if (targetProvider.TryGetFrontmost(out ITarget target) && target != null)
+            if (FrontmostTarget.TryGet(targetProvider, out ITarget target))
                 goal = Vector2.SignedAngle(Vector2.up, target.Position - barrel.position);
             float angle = Mathf.MoveTowardsAngle(barrel.eulerAngles.z, goal, turretTurnDegPerSec * Time.deltaTime);
             barrel.rotation = Quaternion.Euler(0f, 0f, angle);
@@ -144,6 +157,15 @@ namespace Game.Combat
             int overflow = waiting - shownSlots;
             overflowLabel.enabled = overflow > 0;
             if (overflow > 0) overflowLabel.text = "+" + NumberFormat.Compact(overflow);
+        }
+
+        // 초기화 여부 판정은 여기 한 곳. Awake 연결 검증 실패로 꺼진 뒤 다시 켜진 상태는 예외로 막는다.
+        private void RequireInitialized([CallerMemberName] string member = "")
+        {
+            if (initialized) return;
+            throw new InvalidOperationException(
+                $"[Combat] Turret이 초기화되지 않았습니다({member}). 연결 검증에 실패해 꺼진 Turret이 다시 켜졌습니다. " +
+                "Awake의 연결 오류 로그를 확인하세요.");
         }
 
         private bool Require(bool present, string fieldName)
