@@ -6,7 +6,7 @@ namespace Game.Craft
     public enum WhenFullPolicy
     {
         /// <summary>생성을 건너뛰고 버린다(누적·예약 없음, 게임오버 아님).</summary>
-        PauseSpawn
+        PauseSpawn = 0
     }
 
     /// <summary>생성할 레벨과 가중치.</summary>
