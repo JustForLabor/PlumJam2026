@@ -1,0 +1,277 @@
+using System;
+using System.Collections.Generic;
+using NUnit.Framework;
+
+namespace Game.Enemies.Tests
+{
+    public sealed class WaveScheduleTests
+    {
+        [Test] public void BeforeStart_NothingHappens()
+        {
+            var s = Make(); var o = new List<WaveEvent>();
+            s.Tick(100f, o);
+            Assert.That(o, Is.Empty); Assert.That(s.Wave, Is.EqualTo(0)); Assert.That(s.IsRunning, Is.False);
+        }
+
+        [Test] public void Start_IsWave1_StartedThenFirstSpawn()
+        {
+            var s = Make(); var o = new List<WaveEvent>();
+            s.Start(o);
+            Assert.That(o.Count, Is.EqualTo(2));
+            AssertStarted(o[0], 1, false, 0d);
+            AssertNormal(o[1], 1, 4, 0d);
+            Assert.That(s.Wave, Is.EqualTo(1)); Assert.That(s.IsBossWave, Is.False); Assert.That(s.Elapsed, Is.EqualTo(0d));
+        }
+
+        [Test] public void ZeroDt_NothingHappens()
+        {
+            var s = Make(); var o = new List<WaveEvent>(); s.Start(o); o.Clear();
+            for (int i = 0; i < 10; i++) s.Tick(0f, o);
+            Assert.That(o, Is.Empty); Assert.That(s.Elapsed, Is.EqualTo(0d)); Assert.That(s.Wave, Is.EqualTo(1));
+            s.Tick(2.5f, o); o.Clear(); s.Tick(0f, o);
+            Assert.That(o, Is.Empty); Assert.That(s.Elapsed, Is.EqualTo(2.5d));
+        }
+
+        [Test] public void NormalWave_SpacedEvenlyFromWaveStart()
+        {
+            var s = Make(); var o = new List<WaveEvent>(); s.Start(o);
+            s.Tick(2.5f, o); Assert.That(o.Count, Is.EqualTo(2), "3초 전에는 두 번째 스폰 없음");
+            s.Tick(0.5f, o); Assert.That(o.Count, Is.EqualTo(3), "3초 정각에 두 번째 스폰");
+            s.Tick(26.5f, o);
+            Assert.That(o.Count, Is.EqualTo(11), "1웨이브 = 시작 1 + 적 10");
+            for (int i = 0; i < 10; i++) AssertNormal(o[i + 1], 1, 4, 3d * i);
+        }
+
+        [Test] public void BoundaryTime_BelongsToNextWave()
+        {
+            var s = Make(); var o = new List<WaveEvent>(); s.Start(o);
+            s.Tick(29.5f, o);
+            Assert.That(s.Wave, Is.EqualTo(1)); Assert.That(o.FindIndex(e => e.Wave == 2), Is.EqualTo(-1));
+            o.Clear(); s.Tick(0.5f, o);
+            Assert.That(s.Wave, Is.EqualTo(2)); Assert.That(o.Count, Is.EqualTo(2));
+            AssertStarted(o[0], 2, false, 30d);
+            AssertNormal(o[1], 2, 5, 30d);
+        }
+
+        [Test] public void BossWave10_BossFirstThenEightNormals()
+        {
+            var s = Make(); var o = new List<WaveEvent>(); s.Start(o);
+            s.Tick(270f, o);
+            Assert.That(s.Wave, Is.EqualTo(10)); Assert.That(s.IsBossWave, Is.True);
+            AssertStarted(o[o.Count - 2], 10, true, 270d);
+            AssertBoss(o[o.Count - 1], 10, 91, 270d); // HP 13 × k 7
+            o.Clear(); s.Tick(30f, o);
+            Assert.That(o.Count, Is.EqualTo(8 + 2), "일반 8 + 11웨이브 시작·첫 스폰");
+            for (int i = 1; i <= 8; i++) AssertNormal(o[i - 1], 10, 13, 270d + i * 30d / 9);
+            AssertStarted(o[8], 11, false, 300d);
+            Assert.That(s.IsBossWave, Is.False);
+        }
+
+        [Test] public void BossWave20_BossThenThirteenNormals()
+        {
+            var s = Make(); var o = new List<WaveEvent>(); s.Start(o);
+            s.Tick(570f, o);
+            AssertStarted(o[o.Count - 2], 20, true, 570d);
+            AssertBoss(o[o.Count - 1], 20, 276, 570d); // HP 23 × k 12
+            o.Clear(); s.Tick(29.5f, o);
+            Assert.That(o.Count, Is.EqualTo(13));
+            for (int i = 1; i <= 13; i++) AssertNormal(o[i - 1], 20, 23, 570d + i * 30d / 14);
+        }
+
+        [Test] public void EveryWave_OneStartAndExpectedSpawns_For60Waves()
+        {
+            var s = Make(); var o = new List<WaveEvent>(); s.Start(o);
+            for (int i = 0; i < 3600; i++) s.Tick(0.5f, o); // 1800초 = 60웨이브 끝(61웨이브 시작 포함)
+            var rules = s.Rules;
+            for (int wave = 1; wave <= 60; wave++)
+            {
+                var items = o.FindAll(e => e.Wave == wave);
+                Assert.That(items[0].Kind, Is.EqualTo(WaveEventKind.WaveStarted), "웨이브 " + wave);
+                Assert.That(items[0].IsBoss, Is.EqualTo(rules.IsBossWave(wave)));
+                Assert.That(items.FindAll(e => e.Kind == WaveEventKind.WaveStarted).Count, Is.EqualTo(1));
+                Assert.That(items.FindAll(e => e.Kind == WaveEventKind.Spawn && !e.IsBoss).Count, Is.EqualTo(rules.NormalCountAt(wave)));
+                Assert.That(items.FindAll(e => e.IsBoss && e.Kind == WaveEventKind.Spawn).Count, Is.EqualTo(rules.IsBossWave(wave) ? 1 : 0));
+                foreach (var item in items) Assert.That(item.Seconds, Is.InRange(rules.WaveStartSeconds(wave), rules.WaveStartSeconds(wave + 1)));
+            }
+        }
+
+        [Test] public void LargeDt_CatchesUpInOrder_SameAsSmallSteps()
+        {
+            var a = Make(); var b = Make(); var big = new List<WaveEvent>(); var small = new List<WaveEvent>();
+            a.Start(big); b.Start(small);
+            a.Tick(65f, big);
+            for (int i = 0; i < 130; i++) b.Tick(0.5f, small);
+            Assert.That(a.Wave, Is.EqualTo(3)); Assert.That(b.Wave, Is.EqualTo(3));
+            // 시작 1 + 적 10 (W1) · 시작 1 + 적 10 (W2) · 시작 1 + 적 2 (W3: 60초, 63초)
+            Assert.That(big.Count, Is.EqualTo(11 + 11 + 3));
+            AssertStarted(big[11], 2, false, 30d); AssertStarted(big[22], 3, false, 60d);
+            Assert.That(small.Count, Is.EqualTo(big.Count));
+            for (int i = 0; i < big.Count; i++)
+            {
+                Assert.That(Same(big[i], small[i]), Is.True, $"{i}: {big[i]} / {small[i]}");
+                if (i > 0) Assert.That(big[i].Seconds, Is.GreaterThanOrEqualTo(big[i - 1].Seconds));
+            }
+        }
+
+        [Test] public void LargeDt_AcrossBossWave_KeepsOrder()
+        {
+            var s = Make(); var o = new List<WaveEvent>(); s.Start(o);
+            s.Tick(320f, o);
+            int bossStart = o.FindIndex(e => e.Kind == WaveEventKind.WaveStarted && e.Wave == 10);
+            Assert.That(o[bossStart].IsBoss, Is.True);
+            Assert.That(o[bossStart + 1].IsBoss && o[bossStart + 1].Kind == WaveEventKind.Spawn, Is.True, "보스가 웨이브 시작 바로 다음");
+            Assert.That(o[bossStart + 10].Kind, Is.EqualTo(WaveEventKind.WaveStarted), "보스 + 일반 8 뒤 11웨이브 시작");
+            Assert.That(o[bossStart + 10].Wave, Is.EqualTo(11));
+            for (int i = 1; i < o.Count; i++)
+            {
+                Assert.That(o[i].Seconds, Is.GreaterThanOrEqualTo(o[i - 1].Seconds));
+                Assert.That(o[i].Wave, Is.GreaterThanOrEqualTo(o[i - 1].Wave));
+            }
+        }
+
+        [Test] public void AfterAnyTick_WaveMatchesRules_AndNothingIsEarly()
+        {
+            var s = Make(); var o = new List<WaveEvent>(); s.Start(o);
+            var dts = new Random(7);
+            for (int i = 0; i < 3000; i++)
+            {
+                o.Clear();
+                s.Tick((float)(dts.NextDouble() * (i % 50 == 0 ? 45d : 0.4d)), o);
+                Assert.That(s.Wave, Is.EqualTo(s.Rules.WaveAt(s.Elapsed)), "Elapsed " + s.Elapsed);
+                foreach (var item in o) Assert.That(item.Seconds, Is.LessThanOrEqualTo(s.Elapsed));
+            }
+        }
+
+        [Test] public void SameSeed_Reproducible_WithinMargin_TypesAndHpMatch()
+        {
+            int[] hps = { 4, 6, 10 };
+            var a = Make(hps, 123); var b = Make(hps, 123); var x = new List<WaveEvent>(); var y = new List<WaveEvent>();
+            a.Start(x); b.Start(y); a.Tick(600f, x); b.Tick(600f, y);
+            Assert.That(x.Count, Is.EqualTo(y.Count));
+            var seen = new bool[hps.Length];
+            for (int i = 0; i < x.Count; i++)
+            {
+                Assert.That(Same(x[i], y[i]), Is.True, $"{i}: {x[i]} / {y[i]}");
+                var e = x[i]; if (e.Kind != WaveEventKind.Spawn) continue;
+                Assert.That(e.X01, Is.InRange(0.08f, 0.92f));
+                if (e.IsBoss)
+                {
+                    int k = a.Rules.BossReplacedCount(e.Wave);
+                    Assert.That(e.Hp, Is.InRange(k * a.Rules.HpAt(4, e.Wave), k * a.Rules.HpAt(10, e.Wave)), "보스 HP = 바뀐 일반 적 k마리 HP 합");
+                    continue;
+                }
+                seen[e.TypeIndex] = true;
+                Assert.That(e.Hp, Is.EqualTo(a.Rules.HpAt(hps[e.TypeIndex], e.Wave)));
+            }
+            Assert.That(seen, Is.All.True, "모든 일반 적 종류가 나옴");
+        }
+
+        [Test] public void DifferentSeed_DifferentPositions()
+        {
+            var a = Make(seed: 1); var b = Make(seed: 2); var x = new List<WaveEvent>(); var y = new List<WaveEvent>();
+            a.Start(x); b.Start(y); a.Tick(30f, x); b.Tick(30f, y);
+            Assert.That(x.Count, Is.EqualTo(y.Count), "개수·시각은 seed와 관계없음");
+            bool differs = false;
+            for (int i = 0; i < x.Count; i++) { Assert.That(x[i].Seconds, Is.EqualTo(y[i].Seconds)); differs |= x[i].X01 != y[i].X01; }
+            Assert.That(differs, Is.True);
+        }
+
+        [Test] public void BossEveryZero_NoBoss()
+        {
+            var s = new WaveSchedule(WaveRulesTests.Rules(bossEvery: 0), 0.08f, new[] { 4 }, new Random(5));
+            var o = new List<WaveEvent>(); s.Start(o); s.Tick(900f, o);
+            Assert.That(o.FindIndex(e => e.IsBoss), Is.EqualTo(-1));
+            Assert.That(o.FindAll(e => e.Wave == 10 && e.Kind == WaveEventKind.Spawn).Count, Is.EqualTo(15));
+        }
+
+        [Test] public void BossEveryOne_Wave1IsBossWave()
+        {
+            var s = new WaveSchedule(WaveRulesTests.Rules(bossEvery: 1), 0f, new[] { 4 }, new Random(5));
+            var o = new List<WaveEvent>(); s.Start(o);
+            Assert.That(o.Count, Is.EqualTo(2));
+            AssertStarted(o[0], 1, true, 0d);
+            AssertBoss(o[1], 1, 20, 0d); // HP 4 × k 5
+        }
+
+        [Test] public void Reset_Stops_AndStartBeginsFromZero()
+        {
+            var s = Make(); var o = new List<WaveEvent>(); s.Start(o); s.Tick(100f, o);
+            s.Reset(); o.Clear(); s.Tick(10f, o);
+            Assert.That(o, Is.Empty); Assert.That(s.Wave, Is.EqualTo(0)); Assert.That(s.IsBossWave, Is.False); Assert.That(s.Elapsed, Is.EqualTo(0d));
+            s.Start(o);
+            Assert.That(o.Count, Is.EqualTo(2)); AssertStarted(o[0], 1, false, 0d);
+        }
+
+        [Test] public void StartWhileRunning_RestartsFromZero()
+        {
+            var s = Make(); var o = new List<WaveEvent>(); s.Start(o); s.Tick(280f, o);
+            o.Clear(); s.Start(o);
+            Assert.That(s.Wave, Is.EqualTo(1)); Assert.That(s.IsBossWave, Is.False); Assert.That(s.Elapsed, Is.EqualTo(0d));
+            Assert.That(o.Count, Is.EqualTo(2)); AssertStarted(o[0], 1, false, 0d);
+        }
+
+        [Test] public void Tick_AppendsWithoutClearingOutput()
+        {
+            var s = Make(); var o = new List<WaveEvent>(); s.Start(o); s.Tick(3f, o);
+            Assert.That(o.Count, Is.EqualTo(3));
+        }
+
+        [TestCase(-1f)] [TestCase(-0.0001f)] [TestCase(float.NaN)] [TestCase(float.PositiveInfinity)] [TestCase(float.NegativeInfinity)]
+        public void BadDt_Throws_EvenBeforeStart(float dt)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => Make().Tick(dt, new List<WaveEvent>()));
+            var s = Make(); s.Start(new List<WaveEvent>());
+            Assert.Throws<ArgumentOutOfRangeException>(() => s.Tick(dt, new List<WaveEvent>()));
+            Assert.That(s.Elapsed, Is.EqualTo(0d));
+        }
+
+        [Test] public void InvalidArguments_Throw()
+        {
+            var rules = WaveRulesTests.Rules();
+            Assert.Throws<ArgumentNullException>(() => new WaveSchedule(null, 0.08f, new[] { 4 }, new Random()));
+            Assert.Throws<ArgumentNullException>(() => new WaveSchedule(rules, 0.08f, null, new Random()));
+            Assert.Throws<ArgumentNullException>(() => new WaveSchedule(rules, 0.08f, new[] { 4 }, null));
+            Assert.Throws<ArgumentException>(() => new WaveSchedule(rules, 0.08f, new int[0], new Random()));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new WaveSchedule(rules, 0.08f, new[] { 4, 0 }, new Random()));
+            foreach (float bad in new[] { -0.01f, 0.5f, float.NaN, float.PositiveInfinity })
+                Assert.Throws<ArgumentOutOfRangeException>(() => new WaveSchedule(rules, bad, new[] { 4 }, new Random()), "margin " + bad);
+            Assert.Throws<ArgumentNullException>(() => Make().Start(null));
+            Assert.Throws<ArgumentNullException>(() => Make().Tick(0f, null));
+        }
+
+        [Test] public void NormalHps_AreCopied()
+        {
+            int[] hps = { 4 };
+            var s = Make(hps, 3); hps[0] = 100;
+            var o = new List<WaveEvent>(); s.Start(o);
+            Assert.That(o[1].Hp, Is.EqualTo(4));
+        }
+
+        private static WaveSchedule Make(int[] hps = null, int seed = 123)
+            => new WaveSchedule(WaveRulesTests.Rules(), 0.08f, hps ?? new[] { 4 }, new Random(seed));
+
+        private static bool Same(WaveEvent a, WaveEvent b) => a.Kind == b.Kind && a.Wave == b.Wave && a.IsBoss == b.IsBoss &&
+            a.TypeIndex == b.TypeIndex && a.X01 == b.X01 && a.Hp == b.Hp && a.Seconds == b.Seconds;
+
+        private static void AssertStarted(WaveEvent e, int wave, bool boss, double seconds)
+        {
+            Assert.That(e.Kind, Is.EqualTo(WaveEventKind.WaveStarted), e.ToString());
+            Assert.That(e.Wave, Is.EqualTo(wave), e.ToString()); Assert.That(e.IsBoss, Is.EqualTo(boss), e.ToString());
+            Assert.That(e.Seconds, Is.EqualTo(seconds).Within(1e-9), e.ToString());
+        }
+
+        private static void AssertNormal(WaveEvent e, int wave, int hp, double seconds)
+        {
+            Assert.That(e.Kind, Is.EqualTo(WaveEventKind.Spawn), e.ToString()); Assert.That(e.IsBoss, Is.False, e.ToString());
+            Assert.That(e.Wave, Is.EqualTo(wave), e.ToString()); Assert.That(e.TypeIndex, Is.EqualTo(0), e.ToString());
+            Assert.That(e.Hp, Is.EqualTo(hp), e.ToString()); Assert.That(e.Seconds, Is.EqualTo(seconds).Within(1e-9), e.ToString());
+        }
+
+        private static void AssertBoss(WaveEvent e, int wave, int hp, double seconds)
+        {
+            Assert.That(e.Kind, Is.EqualTo(WaveEventKind.Spawn), e.ToString()); Assert.That(e.IsBoss, Is.True, e.ToString());
+            Assert.That(e.Wave, Is.EqualTo(wave), e.ToString()); Assert.That(e.TypeIndex, Is.EqualTo(-1), e.ToString());
+            Assert.That(e.Hp, Is.EqualTo(hp), e.ToString()); Assert.That(e.Seconds, Is.EqualTo(seconds).Within(1e-9), e.ToString());
+        }
+    }
+}
