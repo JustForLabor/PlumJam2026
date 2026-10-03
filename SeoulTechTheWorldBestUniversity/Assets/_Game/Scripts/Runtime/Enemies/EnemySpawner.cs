@@ -29,9 +29,23 @@ namespace Game.Enemies
         private readonly List<ReturnItem> pending = new List<ReturnItem>();
         private bool running, configured, clearing;
         private int generation;
+        private int startWave = 1; // 일반 빌드에서는 항상 1. 개발 빌드·에디터만 DebugStartWave로 바꾼다.
         /// <summary>현재 웨이브(라운드 밖 0)와 보스 웨이브 여부. 이번 프레임 일정을 처리한 뒤의 값이다.</summary>
         public int Wave => schedule != null ? schedule.Wave : 0;
         public bool IsBossWave => schedule != null && schedule.IsBossWave;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>개발 빌드·에디터 전용(DevWaveJump): 다음 라운드를 이 웨이브부터 시작한다. 진행 중인 라운드는 바꾸지 않는다.</summary>
+        /// <exception cref="ArgumentOutOfRangeException">(set) 1 미만</exception>
+        public int DebugStartWave
+        {
+            get => startWave;
+            set
+            {
+                if (value < 1) throw new ArgumentOutOfRangeException(nameof(value), value, "[Enemies] 시작 웨이브는 1 이상이어야 합니다.");
+                startWave = value;
+            }
+        }
+#endif
         private readonly struct ReturnItem
         {
             public readonly Enemy Enemy; public readonly ComponentPool<Enemy> Pool; public readonly int Frame;
@@ -67,8 +81,8 @@ namespace Game.Enemies
             foreach (var data in waveData.Normals) PoolFor(data);
             if (schedule.Rules.BossEvery > 0) PoolFor(waveData.Boss);
             // 1웨이브는 라운드 시작과 함께: WaveStarted(1)과 0초 스폰을 RoundStarted 안에서 바로 처리한다(RoundStats·HUD 초기값).
-            // 아직 StateChanged(→Playing) 전이라 running은 보지 않는다.
-            events.Clear(); schedule.Start(events); Apply(false);
+            // 아직 StateChanged(→Playing) 전이라 running은 보지 않는다. 개발 빌드에서 시작 웨이브를 골랐으면 그 웨이브가 첫 웨이브다.
+            events.Clear(); schedule.Start(events, startWave); Apply(false);
         }
         private void StateChanged(GameState from, GameState to)
         {
