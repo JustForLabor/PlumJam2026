@@ -7,8 +7,9 @@ namespace Game.Layout
     /// <summary>
     /// 화면 크기·Safe Area를 매 프레임 비교해 바뀌면 다시 계산하고 LayoutChanged를 발행한다. 씬에 1개(A가 MainScene에 배치).
     /// Layout 모듈 밖에서는 Screen.width·safeArea를 직접 읽지 말고 이 결과(IPlayfield·LastLayout)를 쓴다.
+    /// 실행 순서 -200(10/3 결정): ScreenLayout -200 → MetaService -150 → GameManager -100. 화면 계산을 가장 먼저 한다.
     /// </summary>
-    [DefaultExecutionOrder(-100)]
+    [DefaultExecutionOrder(-200)]
     public sealed class ScreenLayout : MonoBehaviour
     {
         [SerializeField] private LayoutSpecAsset spec;
