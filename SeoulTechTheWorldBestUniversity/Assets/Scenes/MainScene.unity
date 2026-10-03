@@ -436,6 +436,10 @@ PrefabInstance:
     m_TransformParent: {fileID: 0}
     m_Modifications:
     - target: {fileID: 1642847884007617973, guid: c74197dfe439dc44fa2271580463b641, type: 3}
+      propertyPath: upgrades.target
+      value: 
+      objectReference: {fileID: 388829131}
+    - target: {fileID: 1642847884007617973, guid: c74197dfe439dc44fa2271580463b641, type: 3}
       propertyPath: powerFormula.target
       value: 
       objectReference: {fileID: 484181233}
