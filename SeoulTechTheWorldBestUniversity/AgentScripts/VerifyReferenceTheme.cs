@@ -2,6 +2,8 @@ using System;
 using System.Linq;
 using Game.Core;
 using Game.Craft;
+using Game.UI;
+using Game.Feedback;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
@@ -55,7 +57,6 @@ public static class VerifyReferenceTheme
     }
     public static object ActiveTiles()
     {
-        Check(Application.isPlaying, "Play required");
         var formula = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).OfType<IPowerFormula>().Single();
         var views = UnityEngine.Object.FindObjectsByType<TileView>(FindObjectsSortMode.None);
         Check(views.Length > 0, "actual grid has tiles");
@@ -67,22 +68,23 @@ public static class VerifyReferenceTheme
         }
         return new { success = true, activeTiles = views.Length, width = Screen.width, height = Screen.height };
     }
-    public static async System.Threading.Tasks.Task<object> CaptureRound()
+    public static object Boundary()
     {
-        if (GameManager.Instance.State == GameState.Menu) StartRound();
-        else if (GameManager.Instance.State == GameState.GameOver) EventManager.RaiseRestartRequested();
-        Time.timeScale = 1;
-        await System.Threading.Tasks.Task.Delay(400);
-        var result = ActiveTiles();
-        // 검증 캡처 동안만 화면을 고정한다. 씬·프리팹에는 저장하지 않는다.
-        Time.timeScale = 0;
-        return result;
-    }
-    public static string CaptureScreen()
-    {
-        string path = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath,
-            "../Temp/theme-game-" + Screen.width + "x" + Screen.height + ".png"));
-        ScreenCapture.CaptureScreenshot(path);
-        return path;
+        Check(Application.isPlaying, "Play required");
+        Check(Camera.main.clearFlags == CameraClearFlags.SolidColor, "solid camera fallback");
+        Check(Camera.main.backgroundColor == (Color)new Color32(9, 10, 10, 255), "no blue camera fallback");
+        var divider = UnityEngine.Object.FindFirstObjectByType<BattleCraftDivider>();
+        Check(divider != null && !divider.raycastTarget, "boundary is visible and does not intercept inputs");
+        var scroller = UnityEngine.Object.FindFirstObjectByType<BackgroundScroller>();
+        var tiles = scroller.GetComponentsInChildren<SpriteRenderer>();
+        Check(tiles.Length == 2 && tiles.All(tile => tile.maskInteraction == SpriteMaskInteraction.VisibleInsideMask), "both scrolling tiles stay within the battlefield mask");
+        Check(UnityEngine.Object.FindObjectsByType<SpriteMask>(FindObjectsSortMode.None).Any(mask => mask.transform.parent != null && mask.transform.parent.name == "BackgroundMask" && mask.enabled), "static battlefield mask is present");
+        var loaded = UnityEngine.Object.FindFirstObjectByType<LoadedPowerView>();
+        Check(loaded.transform.parent == divider.transform, "POWER is bound at the boundary");
+        var rect = (RectTransform)divider.transform; var corners = new Vector3[4]; rect.GetWorldCorners(corners);
+        var formula = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).OfType<IPowerFormula>().Single();
+        var text = loaded.GetComponent<TMP_Text>();
+        if (loaded.Level > 0) Check(text.text == NumberFormat.Compact(formula.PowerOf(loaded.Level)), "boundary POWER shows actual loaded value");
+        return new { success = true, checks = 7, width = Screen.width, height = Screen.height, boundaryBottom = corners[0].y, boundaryTop = corners[1].y };
     }
 }
