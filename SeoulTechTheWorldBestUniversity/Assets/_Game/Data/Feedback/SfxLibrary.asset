@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 54ba3fe98567393419d2cbd19e9d143d, type: 3}
+  m_Name: SfxLibrary
+  m_EditorClassIdentifier: 
+  entries:
+  - id: 1
+    clips:
+    - {fileID: 8300000, guid: 03fcbeade7ed55d4a84abd5f67dc7096, type: 3}
+    volume: 1
+    pitchJitter: 0.05
+    maxVoices: 4
+    minInterval: 0.03
+  - id: 5
+    clips:
+    - {fileID: 8300000, guid: 55cb156303a3a864386198977286cdc8, type: 3}
+    volume: 1
+    pitchJitter: 0
+    maxVoices: 4
+    minInterval: 0.03
+  - id: 7
+    clips:
+    - {fileID: 8300000, guid: 6e826aaa7f504844daee4e2b51c78d3b, type: 3}
+    volume: 1
+    pitchJitter: 0.05
+    maxVoices: 4
+    minInterval: 0.03
+  - id: 8
+    clips:
+    - {fileID: 8300000, guid: 260390bb7b59fac4abd2fd42142117c3, type: 3}
+    volume: 1
+    pitchJitter: 0.05
+    maxVoices: 4
+    minInterval: 0.03
+  - id: 9
+    clips:
+    - {fileID: 8300000, guid: 365e1e00f36ec824f9f30df3a1289cef, type: 3}
+    volume: 1
+    pitchJitter: 0.05
+    maxVoices: 4
+    minInterval: 0.03
+  - id: 10
+    clips:
+    - {fileID: 8300000, guid: 6001d46fc7c1fc048a201f0418e38bdc, type: 3}
+    volume: 1
+    pitchJitter: 0.05
+    maxVoices: 4
+    minInterval: 0.03
+  - id: 12
+    clips:
+    - {fileID: 8300000, guid: 71e06a77b39ca6d4b94c184f579d076f, type: 3}
+    volume: 1
+    pitchJitter: 0.05
+    maxVoices: 4
+    minInterval: 0.03
+  - id: 14
+    clips:
+    - {fileID: 8300000, guid: a2b44e81d0b3b5d47aee4add1ed899d8, type: 3}
+    volume: 1
+    pitchJitter: 0.05
+    maxVoices: 4
+    minInterval: 0.03
