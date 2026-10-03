@@ -36,6 +36,19 @@ namespace Game.Enemies.Tests
             Assert.That(s.Wave, Is.EqualTo(11));
         }
 
+        [Test] public void StartAtWave500_CompoundHp_SaturatesWithoutOverflow()
+        {
+            // 복리 10%면 기본 HP 1도 약 233웨이브에서 int를 넘는다. 일반 적 HP와 보스 HP(30마리 합) 모두 int 상한에서 멈춘다.
+            var s = Make(new[] { 1 }); var o = new List<WaveEvent>();
+            s.Start(o, 500);
+            Assert.That(o.Count, Is.EqualTo(2), "500웨이브 시작 + 보스");
+            AssertStarted(o[0], 500, true, 499d * 30d);
+            AssertBoss(o[1], 500, int.MaxValue, 499d * 30d);
+            o.Clear(); s.Tick(29.5f, o);
+            Assert.That(o.Count, Is.EqualTo(30), "일반 = 60 − 보스로 바뀐 30");
+            foreach (WaveEvent e in o) AssertNormal(e, 500, int.MaxValue, e.Seconds);
+        }
+
         [Test] public void StartAtWave1_SameAsStart()
         {
             var a = Make(); var b = Make(); var oa = new List<WaveEvent>(); var ob = new List<WaveEvent>();
@@ -80,7 +93,7 @@ namespace Game.Enemies.Tests
             o.Clear(); s.Tick(0.5f, o);
             Assert.That(s.Wave, Is.EqualTo(2)); Assert.That(o.Count, Is.EqualTo(2));
             AssertStarted(o[0], 2, false, 30d);
-            AssertNormal(o[1], 2, 5, 30d);
+            AssertNormal(o[1], 2, 4, 30d); // round(4 × 1.1) = 4
         }
 
         [Test] public void BossWave10_BossFirstThenEightNormals()
@@ -89,10 +102,10 @@ namespace Game.Enemies.Tests
             s.Tick(270f, o);
             Assert.That(s.Wave, Is.EqualTo(10)); Assert.That(s.IsBossWave, Is.True);
             AssertStarted(o[o.Count - 2], 10, true, 270d);
-            AssertBoss(o[o.Count - 1], 10, 91, 270d); // HP 13 × k 7
+            AssertBoss(o[o.Count - 1], 10, 63, 270d); // HP 9 × k 7
             o.Clear(); s.Tick(30f, o);
             Assert.That(o.Count, Is.EqualTo(8 + 2), "일반 8 + 11웨이브 시작·첫 스폰");
-            for (int i = 1; i <= 8; i++) AssertNormal(o[i - 1], 10, 13, 270d + i * 30d / 9);
+            for (int i = 1; i <= 8; i++) AssertNormal(o[i - 1], 10, 9, 270d + i * 30d / 9);
             AssertStarted(o[8], 11, false, 300d);
             Assert.That(s.IsBossWave, Is.False);
         }
@@ -102,10 +115,10 @@ namespace Game.Enemies.Tests
             var s = Make(); var o = new List<WaveEvent>(); s.Start(o);
             s.Tick(570f, o);
             AssertStarted(o[o.Count - 2], 20, true, 570d);
-            AssertBoss(o[o.Count - 1], 20, 276, 570d); // HP 23 × k 12
+            AssertBoss(o[o.Count - 1], 20, 288, 570d); // HP 24 × k 12
             o.Clear(); s.Tick(29.5f, o);
             Assert.That(o.Count, Is.EqualTo(13));
-            for (int i = 1; i <= 13; i++) AssertNormal(o[i - 1], 20, 23, 570d + i * 30d / 14);
+            for (int i = 1; i <= 13; i++) AssertNormal(o[i - 1], 20, 24, 570d + i * 30d / 14);
         }
 
         [Test] public void EveryWave_OneStartAndExpectedSpawns_For60Waves()
