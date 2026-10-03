@@ -56,6 +56,33 @@ namespace Game.Tests.CoreTests
             Assert.That(result.Damage, Is.LessThan(hp));
         }
 
+        [TestCase(7, 32, 3)]
+        [TestCase(3, 10, 1)]
+        [TestCase(31, 64, 15)]
+        public void Resolve_OddPowerBelowHp_FloorsHalf(int power, int hp, int expectedDamage)
+        {
+            HitResult result = HitRule.Resolve(power, hp);
+
+            Assert.That(result.Killed, Is.False);
+            Assert.That(result.Damage, Is.EqualTo(expectedDamage));
+        }
+
+        [Test]
+        public void Resolve_PowerBelowHp_NeverKills()
+        {
+            // 범위 전수: 1 ≤ power < hp ≤ 200이면 처치 못 하고, 깎는 양은 max(1, power / 2) < hp, 초과분 없음.
+            for (int hp = 2; hp <= 200; hp++)
+            {
+                for (int power = 1; power < hp; power++)
+                {
+                    HitResult result = HitRule.Resolve(power, hp);
+                    Assert.That(result.Killed, Is.False, $"power {power}, hp {hp}");
+                    Assert.That(result.Damage, Is.EqualTo(Math.Max(1, power / 2)).And.LessThan(hp), $"power {power}, hp {hp}");
+                    Assert.That(result.Overflow, Is.EqualTo(0), $"power {power}, hp {hp}");
+                }
+            }
+        }
+
         [TestCase(0)]
         [TestCase(-1)]
         public void Resolve_PowerBelowOne_ThrowsArgumentOutOfRange(int power)
