@@ -49,6 +49,13 @@ namespace Game.Combat
         [Tooltip("이월 기본 켜짐. 켜면 강화 없이도 처치 후 남은 위력이 다음 적으로 넘어간다(10/4 범위 축소로 상점 제외). 끄면 이월 강화(CarryOver)를 산 경우에만 켜짐.")]
         [SerializeField] private bool carryOverByDefault = true;
 
+        [Header("치명타")]
+        [Tooltip("치명타 업그레이드(CritChance) 1레벨당 확률. 확률 = 레벨 × 이 값(1 이상이면 항상). 발사 때 미사일 1발마다 판정.")]
+        [SerializeField] private float critChancePerLevel = 0.05f;
+
+        [Tooltip("치명타 미사일의 위력 배율.")]
+        [SerializeField] private int critMultiplier = 2;
+
         public float MinManualInterval => minManualInterval;
         public float LaunchInterval => launchInterval;
         public int MaxWaiting => maxWaiting;
@@ -60,6 +67,8 @@ namespace Game.Combat
         public int BaseDamage => baseDamage;
         public int BaseDamagePerUpgradeLevel => baseDamagePerUpgradeLevel;
         public bool CarryOverByDefault => carryOverByDefault;
+        public float CritChancePerLevel => critChancePerLevel;
+        public int CritMultiplier => critMultiplier;
 
         /// <summary>배율표 복사본으로 만든다(에셋 원본 보호).</summary>
         public DamageCalculator CreateCalculator() => new DamageCalculator(multiplierByLevel);
@@ -75,6 +84,8 @@ namespace Game.Combat
             arriveDistance = Mathf.Max(0.01f, arriveDistance);
             baseDamage = Mathf.Max(1, baseDamage);
             baseDamagePerUpgradeLevel = Mathf.Max(0, baseDamagePerUpgradeLevel);
+            critChancePerLevel = Mathf.Clamp01(critChancePerLevel);
+            critMultiplier = Mathf.Max(1, critMultiplier);
             if (multiplierByLevel == null || multiplierByLevel.Length == 0)
                 multiplierByLevel = new[] { 1 };
             for (int i = 0; i < multiplierByLevel.Length; i++)
