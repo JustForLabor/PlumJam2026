@@ -378,16 +378,21 @@ namespace Game.Combat
         /// 미사일 일괄 구동(⑤). 역순으로 Step하고 false면 목록에서 빼고 풀에 반환한다(역순이라 빼도 남은 인덱스가 밀리지 않는다).
         /// Step 안의 이벤트(피격·Requeue)로 라운드가 다시 시작돼 목록이 비워지면 이미 반환된 것이므로 멈춘다.
         /// </summary>
+        /// <exception cref="InvalidOperationException">날아가는 미사일이 풀로 반환되지 않고 파괴됨</exception>
         private void StepMissiles(float dt)
         {
             for (int i = flying.Count - 1; i >= 0 && i < flying.Count; i--)
             {
                 Missile missile = flying[i];
-                // 풀에 반환하지 않고 Destroy된 미사일은 목록에서만 뺀다(풀의 활성 기록은 ReleaseAll이 정리).
-                if (missile != null && missile.Step(dt)) continue;
+                // 미사일은 이 풀로만 반환한다. 날아가는 중에 파괴됐으면 목록에서 조용히 빼지 않고 원인을 알린다.
+                if (missile == null)
+                    throw new InvalidOperationException(
+                        "[Combat] 날아가는 미사일이 풀로 반환되지 않고 파괴됐습니다. 미사일은 FireController의 풀로만 반환해야 합니다. " +
+                        "Missile(또는 poolRoot 등 부모 오브젝트)을 직접 Destroy한 코드를 확인하세요.");
+                if (missile.Step(dt)) continue;
                 if (i >= flying.Count || !ReferenceEquals(flying[i], missile)) continue;
                 flying.RemoveAt(i);
-                if (missile != null) pool.Release(missile);
+                pool.Release(missile);
             }
         }
 
