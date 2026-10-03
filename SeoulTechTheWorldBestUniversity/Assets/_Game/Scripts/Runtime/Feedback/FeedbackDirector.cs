@@ -8,8 +8,10 @@ namespace Game.Feedback
     /// <summary>
     /// 게임 이벤트를 구독만 해서 연출로 바꾼다(발행 없음). T22는 소리 채널: 이벤트 → SfxId → AudioManager.PlaySfx.
     /// T23 머지 채널: 같은 프레임의 Merged를 모아 LateUpdate에서 mergeStagger 간격으로 차례로 낸다(음정 = AudioMath.MergePitch(레벨, 콤보)).
-    /// T25 화면 채널: 카메라 셰이크(trauma)·불발 그리드 흔들림·히트스톱(GameManager.RequestHitStop에 요청만). 팝업은 같은 Director에 이어서 붙인다.
-    /// settings는 Awake에서 Instantiate한 복사본(Settings)을 쓰므로 플레이 중 토글이 에셋을 바꾸지 않는다. CameraShake·GridWiggle도 이 복사본을 Bind한다.
+    /// T25 화면 채널: 카메라 셰이크(trauma)·불발 그리드 흔들림·히트스톱(GameManager.RequestHitStop에 요청만)·데미지 숫자(DamagePopupPlayer)·
+    /// 배경 스크롤(BackgroundScroller, 속도·켜기만 Bind)·Bloom(PostFx 오브젝트 SetActive).
+    /// settings는 Awake에서 Instantiate한 복사본(Settings)을 쓰므로 플레이 중 토글이 에셋을 바꾸지 않는다.
+    /// CameraShake·GridWiggle·DamagePopupPlayer·BackgroundScroller도 이 복사본을 Bind한다.
     /// </summary>
     public sealed class FeedbackDirector : MonoBehaviour
     {
@@ -20,6 +22,12 @@ namespace Game.Feedback
         [SerializeField] private CameraShake cameraShake;
         [Tooltip("CraftGrid 프리팹 ShakeRoot의 GridWiggle")]
         [SerializeField] private GridWiggle gridWiggle;
+        [Tooltip("데미지 숫자 풀(DamagePopupPlayer). 보통 이 Feedback 오브젝트에 붙인다")]
+        [SerializeField] private DamagePopupPlayer damagePopups;
+        [Tooltip("전장 배경(WorldRegionAnchor 오브젝트)의 BackgroundScroller")]
+        [SerializeField] private BackgroundScroller backgroundScroller;
+        [Tooltip("PostFx 프리팹 인스턴스(Global Volume, Bloom). bloomEnabled에 따라 SetActive한다. 이 Director가 있는 오브젝트나 그 부모는 넣지 않는다")]
+        [SerializeField] private GameObject postFx;
 
         private FeedbackSettings _settings;
 
@@ -73,6 +81,26 @@ namespace Game.Feedback
                 gridWiggle.Bind(_settings);
             else
                 Debug.LogWarning("[Feedback] FeedbackDirector: gridWiggle이 비어 있어 불발 그리드 흔들림을 건너뜁니다.", this);
+            if (damagePopups != null)
+                damagePopups.Bind(_settings);
+            else
+                Debug.LogWarning("[Feedback] FeedbackDirector: damagePopups가 비어 있어 데미지 숫자를 건너뜁니다.", this);
+            if (backgroundScroller != null)
+                backgroundScroller.Bind(_settings);
+            else
+                Debug.LogWarning("[Feedback] FeedbackDirector: backgroundScroller가 비어 있어 배경 스크롤 설정 연결을 건너뜁니다.", this);
+            if (postFx != null && transform.IsChildOf(postFx.transform))
+            {
+                // Bloom을 끄면 Director까지 꺼져 모든 연출이 멈추므로 연결하지 않는다.
+                Debug.LogError(
+                    $"[Feedback] FeedbackDirector: postFx({postFx.name})가 이 Director의 오브젝트이거나 그 부모라 Bloom 켜기/끄기를 건너뜁니다. " +
+                    "PostFx 프리팹 인스턴스(Global Volume)를 따로 두고 연결하세요.", this);
+                postFx = null;
+            }
+            else if (postFx != null)
+                SyncBloom();
+            else
+                Debug.LogWarning("[Feedback] FeedbackDirector: postFx가 비어 있어 Bloom 켜기/끄기를 건너뜁니다.", this);
         }
 
         private void OnEnable()
@@ -117,6 +145,7 @@ namespace Game.Feedback
         // 대기는 길어야 (건수 − 1) × mergeStagger초라 일시정지를 넘겨 쌓였다가 재개 때 몰아서 나지 않는다.
         private void LateUpdate()
         {
+            SyncBloom();
             float now = Time.unscaledTime;
             if (_mergeLevels.Count > 0)
                 QueueMergeBatch(now);
@@ -157,11 +186,14 @@ namespace Game.Feedback
             PlayGridWiggle();
         }
 
-        // 처치 타격(hpLeft = 0)은 EnemyKill이 대신 낸다.
+        // 처치 타격(hpLeft = 0)은 소리를 EnemyKill이 대신 내고, 숫자는 강조색·큰 크기로 낸다.
+        /// <exception cref="ArgumentOutOfRangeException">damage &lt; 1 또는 hpLeft &lt; 0(발행: Enemy). EventManager가 로그로 남긴다</exception>
         private void OnEnemyHit(Vector3 position, int damage, int hpLeft)
         {
-            if (hpLeft > 0)
+            bool killingBlow = DamagePopupMath.IsKillingBlow(damage, hpLeft);
+            if (!killingBlow)
                 Play(SfxId.Hit);
+            ShowDamagePopup(position, damage, killingBlow);
         }
 
         // 일반 처치는 연타라 셰이크를 작게, 히트스톱은 기본 끔(killHitStop 0). reward는 쓰지 않는다.
@@ -192,23 +224,28 @@ namespace Game.Feedback
                 Play(SfxId.WaveStart);
         }
 
-        // 지난 판의 흔들림이 새 판으로 넘어오지 않게 셰이크·그리드 흔들림을 원위치로.
+        // 지난 판의 흔들림·숫자가 새 판으로 넘어오지 않게 셰이크·그리드 흔들림은 원위치로, 데미지 숫자는 풀로.
         private void OnRoundStarted()
         {
             ClearMergeChannel();
             ClearCameraShake();
             CancelGridWiggle();
+            ReleaseDamagePopups();
             Play(SfxId.GameStart);
         }
 
         // 셰이크는 unscaled라 일시정지·메뉴에서 저절로 멈추지 않아 Clear한다(GameOver는 마지막 흔들림이 감쇠하도록 둔다).
-        // 그리드 흔들림은 scaled라 일시정지 동안 멈췄다가 재개 때 이어 가고, 메뉴로 나가면 Cancel해 원위치에 둔다.
+        // 그리드 흔들림·데미지 숫자·배경은 scaled라 일시정지 동안 멈췄다가 재개 때 이어 간다.
+        // 메뉴로 나가면 그리드 흔들림은 Cancel해 원위치에, 숫자는 풀로 돌린다(GameOver는 떠 있는 숫자가 끝까지 사라지도록 둔다).
         private void OnStateChanged(GameState from, GameState to)
         {
             if (to == GameState.Paused || to == GameState.Menu)
                 ClearCameraShake();
             if (to == GameState.Menu)
+            {
                 CancelGridWiggle();
+                ReleaseDamagePopups();
+            }
             if (to == GameState.GameOver)
                 Play(SfxId.GameOver);
         }
@@ -300,6 +337,27 @@ namespace Game.Feedback
         {
             if (gridWiggle != null)
                 gridWiggle.Cancel();
+        }
+
+        // 동시 상한·popupScale 0이면 Player가 생략한다(오류 아님).
+        private void ShowDamagePopup(Vector3 position, int damage, bool killingBlow)
+        {
+            if (_settings.DamagePopupEnabled && damagePopups != null)
+                damagePopups.Show(position, damage, killingBlow);
+        }
+
+        private void ReleaseDamagePopups()
+        {
+            if (damagePopups != null)
+                damagePopups.ReleaseAll();
+        }
+
+        // 설정 복사본의 bloomEnabled를 PostFx 오브젝트에 맞춘다. Awake에서 한 번, 이후 LateUpdate마다 비교해 다를 때만 SetActive한다
+        // (플레이 중 Settings.BloomEnabled 토글이 다음 LateUpdate에 반영). 다른 코드가 PostFx를 켜고 끄면 여기서 설정 값으로 되돌린다.
+        private void SyncBloom()
+        {
+            if (postFx != null && postFx.activeSelf != _settings.BloomEnabled)
+                postFx.SetActive(_settings.BloomEnabled);
         }
 
         private void Play(SfxId id, float volumeScale = 1f, float pitch = 1f)
