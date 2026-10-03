@@ -149,19 +149,70 @@ namespace Game.Tests.CraftTests
             Assert.That(dir, Is.EqualTo(Direction.Left));
         }
 
-        [TestCase(-0.1f, 1.5f)]
-        [TestCase(float.NaN, 1.5f)]
-        [TestCase(0.4f, 0.99f)]
-        [TestCase(0.4f, float.NaN)]
-        public void TryUpdate_InvalidThreshold_ThrowsEvenWhenNotTracking(float minDistance, float dominanceRatio)
+        [TestCase(-0.1f, 1.5f, "minDistance")]
+        [TestCase(float.NaN, 1.5f, "minDistance")]
+        [TestCase(float.PositiveInfinity, 1.5f, "minDistance")]
+        [TestCase(0.4f, 0.99f, "dominanceRatio")]
+        [TestCase(0.4f, float.NaN, "dominanceRatio")]
+        [TestCase(0.4f, float.PositiveInfinity, "dominanceRatio")]
+        public void TryUpdate_InvalidThreshold_ThrowsEvenWhenNotTracking(float minDistance, float dominanceRatio, string paramName)
         {
             var idle = new SwipeGesture();
             var judged = new SwipeGesture();
             judged.Begin(StartX, StartY);
             judged.TryUpdate(StartX + 1f, StartY, MinDistance, Ratio, out _);
 
-            Assert.Throws<ArgumentOutOfRangeException>(() => idle.TryUpdate(1f, 0f, minDistance, dominanceRatio, out _));
-            Assert.Throws<ArgumentOutOfRangeException>(() => judged.TryUpdate(1f, 0f, minDistance, dominanceRatio, out _));
+            var idleEx = Assert.Throws<ArgumentOutOfRangeException>(() => idle.TryUpdate(1f, 0f, minDistance, dominanceRatio, out _));
+            var judgedEx = Assert.Throws<ArgumentOutOfRangeException>(() => judged.TryUpdate(1f, 0f, minDistance, dominanceRatio, out _));
+
+            Assert.That(idleEx.ParamName, Is.EqualTo(paramName));
+            Assert.That(judgedEx.ParamName, Is.EqualTo(paramName));
+        }
+
+        [TestCase(float.NaN, StartY, "x")]
+        [TestCase(StartX, float.NaN, "y")]
+        [TestCase(float.PositiveInfinity, StartY, "x")]
+        [TestCase(StartX, float.NegativeInfinity, "y")]
+        public void Begin_NonFiniteCoordinate_ThrowsAndKeepsState(float x, float y, string paramName)
+        {
+            var idle = new SwipeGesture();
+            var tracking = new SwipeGesture();
+            tracking.Begin(StartX, StartY);
+
+            var idleEx = Assert.Throws<ArgumentOutOfRangeException>(() => idle.Begin(x, y));
+            var trackingEx = Assert.Throws<ArgumentOutOfRangeException>(() => tracking.Begin(x, y));
+
+            Assert.That(idleEx.ParamName, Is.EqualTo(paramName));
+            Assert.That(trackingEx.ParamName, Is.EqualTo(paramName));
+            Assert.That(idle.IsTracking, Is.False);
+            // 실패한 Begin은 이전 제스처(시작점 포함)를 건드리지 않는다.
+            Assert.That(tracking.IsTracking, Is.True);
+            Assert.That(Move(tracking, StartX + 0.5f, StartY, out var dir), Is.True);
+            Assert.That(dir, Is.EqualTo(Direction.Right));
+        }
+
+        [TestCase(float.NaN, StartY, "x")]
+        [TestCase(StartX, float.NaN, "y")]
+        [TestCase(float.NegativeInfinity, StartY, "x")]
+        [TestCase(StartX, float.PositiveInfinity, "y")]
+        public void TryUpdate_NonFiniteCoordinate_ThrowsWhetherTrackingOrNot(float x, float y, string paramName)
+        {
+            var idle = new SwipeGesture();
+            var tracking = new SwipeGesture();
+            tracking.Begin(StartX, StartY);
+            var judged = new SwipeGesture();
+            judged.Begin(StartX, StartY);
+            Move(judged, StartX + 1f, StartY, out _);
+
+            foreach (var gesture in new[] { idle, tracking, judged })
+            {
+                var ex = Assert.Throws<ArgumentOutOfRangeException>(() => Move(gesture, x, y, out _));
+                Assert.That(ex.ParamName, Is.EqualTo(paramName));
+            }
+
+            // 예외가 난 호출은 판정 기록을 남기지 않는다: 추적 중이던 제스처는 정상 좌표로 계속 판정된다.
+            Assert.That(Move(tracking, StartX, StartY + 0.5f, out var dir), Is.True);
+            Assert.That(dir, Is.EqualTo(Direction.Up));
         }
     }
 }
