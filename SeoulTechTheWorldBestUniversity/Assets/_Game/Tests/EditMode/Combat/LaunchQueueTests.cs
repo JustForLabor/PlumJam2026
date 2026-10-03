@@ -178,6 +178,38 @@ namespace Game.Tests.CombatTests
         }
 
         [Test]
+        public void PowerAt_AfterEnqueue_ReturnsInFifoOrder()
+        {
+            var queue = new LaunchQueue(0.5f);
+            queue.TryEnqueue(1, out _);
+            queue.TryEnqueue(8, out _);
+            queue.TryEnqueue(2, out _);
+
+            Assert.That(new[] { queue.PowerAt(0), queue.PowerAt(1), queue.PowerAt(2) }, Is.EqualTo(new[] { 1, 8, 2 }));
+        }
+
+        [Test]
+        public void PowerAt_AfterReplacingWeakest_ReflectsNewOrder()
+        {
+            var queue = new LaunchQueue(0f, 2);
+            queue.TryEnqueue(4, out _);
+            queue.TryEnqueue(2, out _);
+            queue.TryEnqueue(3, out _);
+
+            Assert.That(new[] { queue.PowerAt(0), queue.PowerAt(1) }, Is.EqualTo(new[] { 4, 3 }));
+        }
+
+        [TestCase(-1)]
+        [TestCase(1)]
+        public void PowerAt_OutOfRange_ThrowsArgumentOutOfRange(int index)
+        {
+            var queue = new LaunchQueue(0.5f);
+            queue.TryEnqueue(4, out _);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => queue.PowerAt(index));
+        }
+
+        [Test]
         public void Clear_WithItems_EmptiesQueueAndCooldown()
         {
             var queue = new LaunchQueue(0.5f);
