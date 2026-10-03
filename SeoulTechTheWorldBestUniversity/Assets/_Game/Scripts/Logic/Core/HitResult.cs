@@ -8,7 +8,7 @@ namespace Game.Core
 
         public readonly bool Killed;
 
-        /// <summary>처치 시 power − hp, 아니면 0. 이월은 CarryOver 증강일 때만 사용한다.</summary>
+        /// <summary>처치 시 power − hp, 아니면 0. 이월이 켜졌을 때만 사용한다(CombatConfig 기본 켜짐 또는 CarryOver 강화).</summary>
         public readonly int Overflow;
 
         internal HitResult(int damage, bool killed, int overflow)
