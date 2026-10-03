@@ -37,6 +37,13 @@ namespace Game.EditorTools
             Directory.CreateDirectory(folder);
             string path = Path.Combine(folder, $"PlumJam_v{PlayerSettings.bundleVersion}_{DateTime.Now:MMdd-HHmm}.apk");
 
+            // Gradle 증분 패키징은 이전 APK를 덧써서 빈 공간(약 17MB)을 남긴다. 이전 출력을 지워 매번 새로 묶게 한다.
+            const string gradleProjects = "Library/Bee/Android/Prj";
+            if (Directory.Exists(gradleProjects))
+                foreach (string apkOutput in Directory.GetDirectories(gradleProjects, "apk", SearchOption.AllDirectories)
+                             .Where(d => d.Replace('\\', '/').EndsWith("launcher/build/outputs/apk")))
+                    Directory.Delete(apkOutput, recursive: true);
+
             EditorUserBuildSettings.buildAppBundle = false;
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
