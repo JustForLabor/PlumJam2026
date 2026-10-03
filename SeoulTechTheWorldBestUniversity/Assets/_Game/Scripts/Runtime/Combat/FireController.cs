@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Game.Common;
 using Game.Core;
 using UnityEngine;
@@ -15,6 +16,7 @@ namespace Game.Combat
     /// GameOver·Paused에서는 Step하지 않으므로 미사일은 그 자리에 멈춰 있다.
     /// Playing이어도 Time.deltaTime이 0(히트스톱)인 프레임은 출격(④)·미사일 Step(⑤)을 포함해 아무것도 구동하지 않는다.
     /// Playing일 때만 구동한다. Playing 여부는 StateChanged로 캐시하고, 켜질 때만 GameManager.Instance.State를 한 번 읽는다(폴링하지 않음).
+    /// 초기화(Awake 연결 검증 통과) 전이나 검증 실패로 꺼진 뒤의 접근(공개·내부 멤버, 다시 켜기)은 모두 InvalidOperationException.
     /// </summary>
     public sealed class FireController : MonoBehaviour
     {
@@ -57,61 +59,132 @@ namespace Game.Combat
         private IPlayfield field;
         private IUpgradeQuery upgradeQuery;
 
+        private bool initialized;         // Awake 연결 검증을 통과해 timer·queue·pool을 만들었는지
+        private bool carryOverEnabled;
         private bool playing;
         private int notifiedWaiting;      // 마지막으로 MissileQueueChanged에 실은 값
         private bool notifiedCanFireNow;  // 마지막으로 FireNowAvailabilityChanged에 실은 값
 
+        // 아래 공개·내부 멤버는 모두 초기화 전·검증 실패 상태에서 InvalidOperationException(RequireInitialized).
+
         /// <summary>발사 간격(초). 강화·스킬로 런타임 변경 가능하고 RoundStarted 때 config 값으로 돌아간다.</summary>
+        /// <exception cref="InvalidOperationException">초기화 전·검증 실패</exception>
+        /// <exception cref="ArgumentOutOfRangeException">(set) 0 이하 또는 NaN(FireTimer)</exception>
         public float Interval
         {
-            get => timer != null ? timer.Interval : 0f;
+            get
+            {
+                RequireInitialized();
+                return timer.Interval;
+            }
             set
             {
-                if (timer == null)
-                {
-                    Debug.LogError("[Combat] FireController가 초기화되지 않아 Interval을 바꿀 수 없습니다.", this);
-                    return;
-                }
+                RequireInitialized();
                 timer.Interval = value;
             }
         }
 
         /// <summary>다음 자동 발사까지 남은 시간. HUD 게이지 폴링·늦게 켜진 HUD의 초기값용.</summary>
-        public float Remaining => timer != null ? timer.Remaining : 0f;
+        /// <exception cref="InvalidOperationException">초기화 전·검증 실패</exception>
+        public float Remaining
+        {
+            get
+            {
+                RequireInitialized();
+                return timer.Remaining;
+            }
+        }
 
         /// <summary>즉시 발사 가능 여부. 늦게 켜진 HUD의 초기값용(변화는 FireNowAvailabilityChanged).</summary>
-        public bool CanFireNow => timer != null && timer.CanFireNow;
+        /// <exception cref="InvalidOperationException">초기화 전·검증 실패</exception>
+        public bool CanFireNow
+        {
+            get
+            {
+                RequireInitialized();
+                return timer.CanFireNow;
+            }
+        }
 
         /// <summary>포대 위 대기 미사일 수(변화는 MissileQueueChanged).</summary>
-        public int WaitingMissiles => queue != null ? queue.Count : 0;
+        /// <exception cref="InvalidOperationException">초기화 전·검증 실패</exception>
+        public int WaitingMissiles
+        {
+            get
+            {
+                RequireInitialized();
+                return queue.Count;
+            }
+        }
 
         /// <summary>출격해 아직 풀에 돌아가지 않은 미사일 수(목표 추격·복귀 비행 중, GameOver에서 멈춰 있는 것 포함).</summary>
-        public int FlyingMissiles => flying.Count;
+        /// <exception cref="InvalidOperationException">초기화 전·검증 실패</exception>
+        public int FlyingMissiles
+        {
+            get
+            {
+                RequireInitialized();
+                return flying.Count;
+            }
+        }
 
         /// <summary>= IPlayfield.TurretPosition + config.WaitingOffset(월드 유닛). 출격 지점이자 복귀 목표(슬롯 0).</summary>
-        public Vector3 WaitingPosition =>
-            field != null && config != null
-                ? field.TurretPosition + (Vector3)config.WaitingOffset
-                : transform.position;
+        /// <exception cref="InvalidOperationException">초기화 전·검증 실패</exception>
+        public Vector3 WaitingPosition
+        {
+            get
+            {
+                RequireInitialized();
+                return field.TurretPosition + (Vector3)config.WaitingOffset;
+            }
+        }
 
         /// <summary>(Missile용) 이월 강화를 샀는지. RoundStarted 때 읽어 둔다(상점은 라운드 밖에서만 바뀐다고 가정).</summary>
-        internal bool CarryOverEnabled { get; private set; }
+        internal bool CarryOverEnabled
+        {
+            get
+            {
+                RequireInitialized();
+                return carryOverEnabled;
+            }
+        }
 
         /// <summary>(Missile용) 미사일 속도·선회·도착 거리.</summary>
-        internal CombatConfig Config => config;
+        internal CombatConfig Config
+        {
+            get
+            {
+                RequireInitialized();
+                return config;
+            }
+        }
 
         /// <summary>(Missile용) 목표 재지정. 화면(전장) 안에 들어온 적만 고르는 것은 구현(C)이 보장한다.</summary>
-        internal ITargetProvider Targets => targetProvider;
+        internal ITargetProvider Targets
+        {
+            get
+            {
+                RequireInitialized();
+                return targetProvider;
+            }
+        }
 
         /// <summary>(Missile용) 전장 높이(미사일 속도 기준). 값은 매 프레임 읽는다.</summary>
-        internal IPlayfield Field => field;
+        internal IPlayfield Field
+        {
+            get
+            {
+                RequireInitialized();
+                return field;
+            }
+        }
 
         /// <summary>대기 미사일 위력. index 0 = 맨 앞(다음 출격, 포대 위 슬롯 0). 포대의 슬롯 숫자 표시용.</summary>
+        /// <exception cref="InvalidOperationException">초기화 전·검증 실패</exception>
         /// <exception cref="ArgumentOutOfRangeException">index가 0 미만이거나 WaitingMissiles 이상</exception>
         public int GetWaitingPower(int index)
         {
-            if (queue == null)
-                throw new ArgumentOutOfRangeException(nameof(index), index, "FireController가 초기화되지 않아 대기 미사일이 없습니다.");
+            RequireInitialized();
             return queue.PowerAt(index);
         }
 
@@ -139,6 +212,7 @@ namespace Game.Combat
             queue = new LaunchQueue(config.LaunchInterval, config.MaxWaiting);
             pool = new ComponentPool<Missile>(missilePrefab, poolRoot != null ? poolRoot : transform,
                                               Mathf.Clamp(missilePrewarm, 0, MissilePoolMaxSize), MissilePoolMaxSize);
+            initialized = true;
         }
 
         private void OnValidate()
@@ -155,8 +229,9 @@ namespace Game.Combat
 
         private void OnEnable()
         {
-            // Awake 검증에 실패했는데 누가 다시 켠 경우: 구독하지 않으므로 Playing이 되지 않고 아무것도 구동하지 않는다.
-            if (timer == null) return;
+            // Awake가 검증 실패로 끈 뒤에는 Unity가 OnEnable을 부르지 않는다. 그런데도 누가 다시 켰으면 조용히 넘기지 않는다.
+            // 예외가 나면 구독하지 않으므로 Playing이 되지 않고 Update도 아무것도 구동하지 않는다.
+            RequireInitialized();
             EventManager.StateChanged += OnStateChanged;
             EventManager.RoundStarted += OnRoundStarted;
             EventManager.FireNowRequested += OnFireNowRequested;
@@ -222,7 +297,7 @@ namespace Game.Combat
             ReleaseAllMissiles();
             timer.Interval = config.FireInterval;
             timer.Restart();
-            CarryOverEnabled = carryOver;
+            carryOverEnabled = carryOver;
 
             notifiedWaiting = queue.Count;
             notifiedCanFireNow = timer.CanFireNow;
@@ -335,9 +410,7 @@ namespace Game.Combat
             if (power < 1)
                 throw new ArgumentOutOfRangeException(nameof(power), power,
                     "[Combat] Requeue의 power는 1 이상이어야 합니다. 돌아온 Missile의 Power(출격·이월 뒤 1 이상)를 넘기는지 확인하세요.");
-            if (queue == null)
-                throw new InvalidOperationException(
-                    "[Combat] FireController가 초기화되지 않았는데 Requeue가 불렸습니다. Awake 검증 오류(인스펙터 연결)를 먼저 확인하세요.");
+            RequireInitialized();
             if (queue.IsFull)
             {
                 EventManager.RaiseMissileDiscarded(power);
@@ -361,6 +434,16 @@ namespace Game.Combat
             if (canFire == notifiedCanFireNow) return;
             notifiedCanFireNow = canFire;
             EventManager.RaiseFireNowAvailabilityChanged(canFire);
+        }
+
+        // 초기화 여부 판정은 여기 한 곳. 초기화 전(다른 컴포넌트의 Awake에서 먼저 접근)이나
+        // Awake 연결 검증 실패로 꺼진 상태에서의 접근은 대체값으로 넘기지 않고 예외로 막는다.
+        private void RequireInitialized([CallerMemberName] string member = "")
+        {
+            if (initialized) return;
+            throw new InvalidOperationException(
+                $"[Combat] FireController가 초기화되지 않았습니다({member}). Awake 전에 접근했거나 연결 검증에 실패해 꺼진 상태입니다. " +
+                "Awake의 연결 오류 로그를 확인하세요.");
         }
 
         private bool Require(bool present, string fieldName)
