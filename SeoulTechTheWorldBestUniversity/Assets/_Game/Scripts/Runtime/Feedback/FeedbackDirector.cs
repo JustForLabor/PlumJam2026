@@ -344,6 +344,19 @@ namespace Game.Feedback
             RequireHitStop(_settings.KillHitStop, "killHitStop");
             RequireHitStop(_settings.BossKillHitStop, "bossKillHitStop");
             RequireHitStop(_settings.LineHitStop, "lineHitStop");
+
+            // 데미지 숫자: DamagePopupMath·DamagePopup.Show가 수명 0 이하·상승·배율 음수·NaN·무한대를 예외로 막는다(첫 타격에서 터지기 전에 여기서).
+            RequireNonNegative(_settings.PopupScale, "popupScale");
+            RequirePositive(_settings.PopupKillScale, "popupKillScale");
+            RequireNonNegative(_settings.PopupKillScale * _settings.PopupScale, "popupKillScale × popupScale");
+            RequirePositive(_settings.PopupLifetime, "popupLifetime");
+            RequireNonNegative(_settings.PopupRise, "popupRise");
+            RequireFinite(_settings.PopupOffset.x, "popupOffset.x");
+            RequireFinite(_settings.PopupOffset.y, "popupOffset.y");
+            RequireNonNegative(_settings.PopupJitterX, "popupJitterX");
+
+            // 배경 스크롤: ScrollMath.Advance가 음수·NaN·무한대 거리를 예외로 막는다(매 프레임 터지기 전에 여기서).
+            RequireNonNegative(_settings.ScrollSpeed, "scrollSpeed");
         }
 
         /// <exception cref="ArgumentOutOfRangeException">seconds 또는 seconds × hitStopScale이 음수·NaN·무한대</exception>
@@ -358,6 +371,13 @@ namespace Game.Feedback
         {
             if (!(value >= 0f) || float.IsInfinity(value))
                 throw new ArgumentOutOfRangeException(field, value, $"{field}는 0 이상의 유한한 값이어야 합니다.");
+        }
+
+        /// <exception cref="ArgumentOutOfRangeException">NaN·무한대</exception>
+        private static void RequireFinite(float value, string field)
+        {
+            if (float.IsNaN(value) || float.IsInfinity(value))
+                throw new ArgumentOutOfRangeException(field, value, $"{field}는 유한한 값이어야 합니다.");
         }
 
         /// <exception cref="ArgumentOutOfRangeException">0 이하·NaN·무한대</exception>
