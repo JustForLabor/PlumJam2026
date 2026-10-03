@@ -23,6 +23,36 @@ namespace Game.Enemies.Tests
             Assert.That(s.Wave, Is.EqualTo(1)); Assert.That(s.IsBossWave, Is.False); Assert.That(s.Elapsed, Is.EqualTo(0d));
         }
 
+        [Test] public void StartAtWave10_SkipsEarlierWaves_BossFirst()
+        {
+            var s = Make(); var o = new List<WaveEvent>();
+            s.Start(o, 10);
+            Assert.That(o.Count, Is.EqualTo(2), "10웨이브 시작 + 보스");
+            AssertStarted(o[0], 10, true, 270d);
+            Assert.That(o[1].Kind, Is.EqualTo(WaveEventKind.Spawn)); Assert.That(o[1].IsBoss, Is.True);
+            Assert.That(s.Wave, Is.EqualTo(10)); Assert.That(s.IsBossWave, Is.True); Assert.That(s.Elapsed, Is.EqualTo(270d));
+            o.Clear(); s.Tick(30f, o);
+            Assert.That(o.FindAll(e => e.Kind == WaveEventKind.Spawn && !e.IsBoss && e.Wave == 10).Count, Is.EqualTo(8));
+            Assert.That(s.Wave, Is.EqualTo(11));
+        }
+
+        [Test] public void StartAtWave1_SameAsStart()
+        {
+            var a = Make(); var b = Make(); var oa = new List<WaveEvent>(); var ob = new List<WaveEvent>();
+            a.Start(oa); b.Start(ob, 1);
+            a.Tick(45f, oa); b.Tick(45f, ob);
+            Assert.That(ob, Is.EqualTo(oa));
+        }
+
+        [TestCase(0)]
+        [TestCase(-3)]
+        public void StartAtWave_BelowOne_ThrowsAndStaysStopped(int wave)
+        {
+            var s = Make(); var o = new List<WaveEvent>();
+            Assert.Throws<ArgumentOutOfRangeException>(() => s.Start(o, wave));
+            Assert.That(s.IsRunning, Is.False); Assert.That(o, Is.Empty);
+        }
+
         [Test] public void ZeroDt_NothingHappens()
         {
             var s = Make(); var o = new List<WaveEvent>(); s.Start(o); o.Clear();
