@@ -7,7 +7,7 @@ namespace Game.Craft
     /// <summary>
     /// 블록 1개 표시. 숫자 = IPowerFormula.PowerOf(Level)의 약식 표기(NumberFormat.Compact), 색은 실제 표시 숫자별.
     /// 이동·생성·병합 연출(병합 팝 + 숫자 펀치)은 스스로 진행한다(scaled 시간이라 일시정지·히트스톱 때 함께 멈춤). 풀은 CraftGridView가 소유.
-    /// 장전 강조(SetLoaded): 다음 발사로 소모될 블록은 독립 테두리로 표시하고 숫자별 색을 유지한다. 어느 블록인지는 CraftGridView가 정한다.
+    /// 장전(SetLoaded) 때도 숫자별 색을 유지한다. 장전 대상은 CraftGridView가 정하고 POWER 표시에 반영한다.
     /// </summary>
     public sealed class TileView : MonoBehaviour
     {
@@ -127,7 +127,7 @@ namespace Game.Craft
         }
 
         /// <summary>
-        /// 장전 강조 켜기·끄기. 독립 테두리를 켜고 끄며 숫자별 바탕색은 유지한다.
+        /// 장전 상태를 갱신하며 숫자별 바탕색은 유지한다. 별도 테두리는 표시하지 않는다.
         /// 어느 블록을 켤지는 CraftGridView가 AmmoProvider의 장전 칸으로 정하고, 풀에 돌려줄 때 끈다(비활성만으로는 끄지 않음).
         /// </summary>
         public void SetLoaded(bool loaded)
@@ -248,7 +248,7 @@ namespace Game.Craft
                 label.transform.localScale = _labelBaseScale;
         }
 
-        /// <summary>바탕·숫자 색은 실제 표시 값, 독립 테두리는 장전 여부에 맞춘다.</summary>
+        /// <summary>바탕·숫자 색은 실제 표시 값을 따른다.</summary>
         private void ApplyLook()
         {
             int number = _formula != null && !_tile.IsEmpty ? _formula.PowerOf(_tile.Level) : 0;
