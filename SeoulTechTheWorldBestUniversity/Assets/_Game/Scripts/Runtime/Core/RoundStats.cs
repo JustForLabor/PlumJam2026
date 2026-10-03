@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Game.Core
 {
     /// <summary>
-    /// 라운드 결과 집계. GameManager가 생성·소유하는 일반 C# 클래스(연결은 T06).
+    /// 라운드 결과 집계. GameManager가 생성·소유하는 일반 C# 클래스(Awake 생성, OnEnable 구독, Playing일 때 Tick).
     /// Wave = WaveStarted 최댓값, Kills = EnemyKilled 수, Currency = EnemyKilled.reward 합(표시용, 지급은 Meta), Seconds = Playing 시간.
     /// </summary>
     public sealed class RoundStats
