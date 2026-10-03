@@ -24,7 +24,8 @@ namespace Game.Combat
         [Tooltip("PlayfieldBounds(B)")]
         [SerializeField] private InterfaceRef<IPlayfield> playfield;
 
-        // upgrades(InterfaceRef<IUpgradeQuery>, 선택: 이월 강화 여부)는 T09에서 추가한다.
+        [Tooltip("선택. MetaService(C). 라운드 시작 때 이월 강화 여부를 읽는다. 비우면 강화 레벨 0(이월 꺼짐)")]
+        [SerializeField] private InterfaceRef<IUpgradeQuery> upgrades;
 
         private FireTimer timer;
         private LaunchQueue queue;
@@ -32,6 +33,9 @@ namespace Game.Combat
         private IPowerFormula formula;
         private ITargetProvider targetProvider;
         private IPlayfield field;
+#pragma warning disable 0414 // 이월 강화 여부는 발사 흐름(T09)에서 라운드 시작 때 읽는다. 칸은 MainScene 연결용으로 미리 둔다(10/3 결정).
+        private IUpgradeQuery upgradeQuery;
+#pragma warning restore 0414
 
         /// <summary>발사 간격(초). 강화·스킬로 런타임 변경 가능하고 RoundStarted 때 config 값으로 돌아간다(T09).</summary>
         public float Interval
@@ -72,6 +76,7 @@ namespace Game.Combat
             formula = powerFormula.Value;
             targetProvider = targets.Value;
             field = playfield.Value;
+            upgradeQuery = upgrades.Value;
 
             bool ok = Require(config != null, "config")
                       & Require(ammo != null, "ammoSource")
