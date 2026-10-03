@@ -1,0 +1,16 @@
+{
+    "playback":  "6/6 PASS: AudioSource.isPlaying, advancing timeSamples, nonzero GetOutputData, completed",
+    "names":  [
+                  "BossKill",
+                  "GameOver",
+                  "GameStart",
+                  "MergeBig",
+                  "UiBack",
+                  "WaveStart"
+              ],
+    "art":  "PASS: 21 sprites, fonts, 14 SFX, prefab references",
+    "consoleWarnings":  0,
+    "import":  "6/6 PASS: mono 44100Hz PCM; unique GUID; existing AudioImporter settings",
+    "utc":  "2026-10-03T17:20:54Z",
+    "consoleErrors":  0
+}

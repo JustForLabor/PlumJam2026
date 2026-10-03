@@ -32,6 +32,10 @@
 
 효과음은 44.1kHz mono PCM16, Decompress On Load, Force To Mono입니다. BGM은 포함하지 않습니다. 음원 합성 레벨은 클리핑 검사했지만 최종 볼륨 믹싱과 실기기 청취는 별도입니다.
 
+추가 효과음 6종: BossKill, GameOver, GameStart, MergeBig, UiBack, WaveStart. 기존 8종과 합쳐 14종이며, 사용자 요청으로 비교용 UiBack_2x는 삭제했습니다. 추가 클립의 출처는 사용자가 제공한 파일입니다. 기존 합성 코드가 이 6종을 재생성하지는 않습니다. 게임 이벤트 재생 연결은 T22 담당 범위입니다.
+
+2026-10-04 검증: 일회성 검증 스크립트로 6종의 mono·44.1kHz, 디코딩·파형·GUID 유일성·기존 AudioImporter와 동일한 설정을 확인했습니다. 같은 스크립트의 실제 Play AudioSource의 출력 파형, 재생 샘플 위치 진행, 6종 정상 종료 PASS. Console 오류·경고 0. UiBack의 PCM16 피크 0.950012는 0.95의 양자화 반올림이므로 검증에 1/32768 허용치를 적용했습니다. 청취 취향·최종 믹싱·Android 스피커 출력은 이 측정의 범위 밖입니다. 일회성 스크립트 `VerifyT05Audio.cs`는 측정 후 삭제했고(10/4 A 결정, 중복 검사·전체 meta 반복 탐색), 측정값은 [AUDIO-VERIFY.json](AUDIO-VERIFY.json)에 남아 있습니다. 효과음 형식·피크 검사는 `VerifyT05Art`가 14종 전부에 대해 계속 수행합니다.
+
 ## 재생성·검증
 
 프로젝트 루트 기준:
