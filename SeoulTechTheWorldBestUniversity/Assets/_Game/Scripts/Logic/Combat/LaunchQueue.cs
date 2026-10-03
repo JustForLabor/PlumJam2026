@@ -51,6 +51,15 @@ namespace Game.Combat
         public int Count => powers.Count;
         public bool IsFull => capacity > 0 && powers.Count >= capacity;
 
+        /// <summary>index번째 대기 위력. 0 = 맨 앞(다음에 출격할 미사일). 포대 위 대기 슬롯 표시용.</summary>
+        /// <exception cref="ArgumentOutOfRangeException">index가 0 미만이거나 Count 이상</exception>
+        public int PowerAt(int index)
+        {
+            if (index < 0 || index >= powers.Count)
+                throw new ArgumentOutOfRangeException(nameof(index), index, $"0 이상 {powers.Count} 미만이어야 합니다.");
+            return powers[index];
+        }
+
         /// <summary>
         /// 미사일을 넣는다. 들어갔으면 true.
         /// 가득 찼으면 대기 중 가장 약한 것보다 강할 때만 그것을 빼고 넣는다(true). 같거나 약하면 넣지 않는다(false).
