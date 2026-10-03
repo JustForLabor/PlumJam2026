@@ -49,6 +49,9 @@ namespace Game.Combat
         [Tooltip("배율표. 인덱스 = level − 1. 표보다 높은 레벨은 마지막 값에서 레벨마다 2배.")]
         [SerializeField] private int[] multiplierByLevel = { 1, 2, 4, 8, 16, 32, 64 };
 
+        [Tooltip("이월 기본 켜짐. 켜면 강화 없이도 처치 후 남은 위력이 다음 적으로 넘어간다(10/4 범위 축소로 상점 제외). 끄면 이월 강화(CarryOver)를 산 경우에만 켜짐.")]
+        [SerializeField] private bool carryOverByDefault = true;
+
         public float FireInterval => fireInterval;
         public float MinManualInterval => minManualInterval;
         public float LaunchInterval => launchInterval;
@@ -60,6 +63,7 @@ namespace Game.Combat
         public float ArriveDistance => arriveDistance;
         public int BaseDamage => baseDamage;
         public int BaseDamagePerUpgradeLevel => baseDamagePerUpgradeLevel;
+        public bool CarryOverByDefault => carryOverByDefault;
 
         /// <summary>배율표 복사본으로 만든다(에셋 원본 보호).</summary>
         public DamageCalculator CreateCalculator() => new DamageCalculator(multiplierByLevel);
