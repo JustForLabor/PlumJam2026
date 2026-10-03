@@ -10,10 +10,7 @@ namespace Game.Combat
     public sealed class CombatConfig : ScriptableObject
     {
         [Header("발사")]
-        [Tooltip("자동 발사 주기(초).")]
-        [SerializeField] private float fireInterval = 2f;
-
-        [Tooltip("즉시 발사 최소 간격(초). 마지막 발사·불발 뒤 이만큼 지나야 즉시 발사 가능.")]
+        [Tooltip("발사 버튼 최소 간격(초). 마지막 발사·불발 뒤 이만큼 지나야 다시 발사 가능(연타 방지). 0 = 제한 없음.")]
         [SerializeField] private float minManualInterval = 0.3f;
 
         [Header("대기·출격")]
@@ -52,7 +49,6 @@ namespace Game.Combat
         [Tooltip("이월 기본 켜짐. 켜면 강화 없이도 처치 후 남은 위력이 다음 적으로 넘어간다(10/4 범위 축소로 상점 제외). 끄면 이월 강화(CarryOver)를 산 경우에만 켜짐.")]
         [SerializeField] private bool carryOverByDefault = true;
 
-        public float FireInterval => fireInterval;
         public float MinManualInterval => minManualInterval;
         public float LaunchInterval => launchInterval;
         public int MaxWaiting => maxWaiting;
@@ -70,7 +66,6 @@ namespace Game.Combat
 
         private void OnValidate()
         {
-            fireInterval = Mathf.Max(0.05f, fireInterval);
             minManualInterval = Mathf.Max(0f, minManualInterval);
             launchInterval = Mathf.Max(0f, launchInterval);
             maxWaiting = Mathf.Max(0, maxWaiting);
