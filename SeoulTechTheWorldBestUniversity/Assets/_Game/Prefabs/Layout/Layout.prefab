@@ -58,4 +58,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 54570003f90d0014b95767ef15ef1059, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  defenseLineRule: {fileID: 0}
+  defenseLineRule: {fileID: 11400000, guid: b48ba3e49e4d8a34ab2e5dd8f313f6c2, type: 2}

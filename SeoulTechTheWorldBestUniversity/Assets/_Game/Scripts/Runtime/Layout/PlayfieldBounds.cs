@@ -9,7 +9,7 @@ namespace Game.Layout
     /// </summary>
     public sealed class PlayfieldBounds : MonoBehaviour, IPlayfield
     {
-        [Tooltip("방어선 위치 규칙. 비우면 기본(전장 아래 끝)")]
+        [Tooltip("방어선 위치 규칙(Data/Layout/DefenseLine_*.asset). 비우면 기본(전장 아래 끝)")]
         [SerializeField] private DefenseLineRuleAsset defenseLineRule;
 
         private IDefenseLineRule _rule;
@@ -31,7 +31,7 @@ namespace Game.Layout
             if (defenseLineRule != null && _rule == null)
                 Debug.LogError($"[Layout] PlayfieldBounds: {defenseLineRule.name}.Create()가 null이라 기본 규칙을 씁니다.", this);
             if (_rule == null)
-                _rule = new BattlefieldBottomDefenseLineRule();
+                _rule = new BattlefieldBottomRule();
         }
 
         private void OnEnable()
@@ -62,8 +62,9 @@ namespace Game.Layout
         {
             WorldMapper mapper = layout.Mapper;
 
-            _battlefield = ToRect(mapper.ToWorld(layout.Battlefield));
-            _defenseLineY = mapper.ToWorld(0f, _rule.ResolvePixelY(layout)).y;
+            RectF battlefieldWorld = mapper.ToWorld(layout.Battlefield);
+            _battlefield = ToRect(battlefieldWorld);
+            _defenseLineY = _rule.ResolveY(battlefieldWorld, mapper.ToWorld(layout.TurretLine));
 
             (float tx, float ty) = mapper.ToWorld(layout.TurretPoint.x, layout.TurretPoint.y);
             _turretPosition = new Vector3(tx, ty, 0f);
