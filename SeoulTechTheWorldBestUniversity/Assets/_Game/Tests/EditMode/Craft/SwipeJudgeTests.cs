@@ -72,24 +72,31 @@ namespace Game.Tests.CraftTests
             Assert.That(SwipeJudge.TryJudge(dx, dy, 0f, 1f, out _), Is.False);
         }
 
-        [TestCase(float.NaN, 1f)]
-        [TestCase(1f, float.NaN)]
-        public void TryJudge_NaNDisplacement_ReturnsFalse(float dx, float dy)
+        [TestCase(float.NaN, 1f, "dx")]
+        [TestCase(1f, float.NaN, "dy")]
+        [TestCase(float.PositiveInfinity, 0f, "dx")]
+        [TestCase(float.NegativeInfinity, 0f, "dx")]
+        [TestCase(0f, float.PositiveInfinity, "dy")]
+        [TestCase(0f, float.NegativeInfinity, "dy")]
+        public void TryJudge_NonFiniteDisplacement_ThrowsArgumentOutOfRange(float dx, float dy, string paramName)
         {
-            bool judged = SwipeJudge.TryJudge(dx, dy, MinDistance, Ratio, out var dir);
+            var ex = Assert.Throws<ArgumentOutOfRangeException>(() => SwipeJudge.TryJudge(dx, dy, MinDistance, Ratio, out _));
 
-            Assert.That(judged, Is.False);
-            Assert.That(dir, Is.EqualTo(default(Direction)));
+            Assert.That(ex.ParamName, Is.EqualTo(paramName));
         }
 
-        [TestCase(-0.1f, 1.5f)]
-        [TestCase(float.NaN, 1.5f)]
-        [TestCase(0.4f, 0.99f)]
-        [TestCase(0.4f, 0f)]
-        [TestCase(0.4f, float.NaN)]
-        public void TryJudge_InvalidThreshold_ThrowsArgumentOutOfRange(float minDistance, float dominanceRatio)
+        [TestCase(-0.1f, 1.5f, "minDistance")]
+        [TestCase(float.NaN, 1.5f, "minDistance")]
+        [TestCase(float.PositiveInfinity, 1.5f, "minDistance")]
+        [TestCase(0.4f, 0.99f, "dominanceRatio")]
+        [TestCase(0.4f, 0f, "dominanceRatio")]
+        [TestCase(0.4f, float.NaN, "dominanceRatio")]
+        [TestCase(0.4f, float.PositiveInfinity, "dominanceRatio")]
+        public void TryJudge_InvalidThreshold_ThrowsArgumentOutOfRange(float minDistance, float dominanceRatio, string paramName)
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => SwipeJudge.TryJudge(1f, 0f, minDistance, dominanceRatio, out _));
+            var ex = Assert.Throws<ArgumentOutOfRangeException>(() => SwipeJudge.TryJudge(1f, 0f, minDistance, dominanceRatio, out _));
+
+            Assert.That(ex.ParamName, Is.EqualTo(paramName));
         }
     }
 }
