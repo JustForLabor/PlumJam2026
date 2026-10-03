@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a01a1e7ff44496946914fbba710a4c64, type: 3}
+  m_Name: LayoutSpec
+  m_EditorClassIdentifier: 
+  maxColumnAspect: 0.625
+  referenceWidth: 1080
+  columnWorldWidth: 9
+  hud:
+    heightRatio: 0.07
+    minRef: 120
+    maxRef: 180
+  turretLine:
+    heightRatio: 0.09
+    minRef: 160
+    maxRef: 240
+  actionBar:
+    heightRatio: 0.09
+    minRef: 150
+    maxRef: 220
+  gridWidthRatio: 0.92
+  gridMaxHeightRatio: 0.4
+  gridMinWidthRatio: 0.6
+  battlefieldMinHeightRatio: 0.3
+  turretAnchor: {x: 0.5, y: 0.35}
