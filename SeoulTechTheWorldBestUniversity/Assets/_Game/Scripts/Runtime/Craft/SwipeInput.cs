@@ -1,0 +1,183 @@
+using System;
+using Game.Core;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+
+namespace Game.Craft
+{
+    /// <summary>
+    /// 스와이프 입력(T04). Input System 포인터(터치·마우스 공용)를 매 프레임 폴링해 제스처 1회당 Swiped(Direction)를 1번 낸다.
+    /// CraftGrid 프리팹 루트에 CraftGridView와 함께 붙이고, CraftGridView는 Swiped를 구독한다.
+    /// 흐름:
+    ///   누른 프레임: 누른 화면 좌표를 worldCamera로 월드 변환해 판 안(ISwipeArea.ContainsWorldPoint)이고 UI 위가 아닐 때만 제스처 시작.
+    ///   누르는 동안: 현재 지점을 SwipeGesture로 판정(최소 거리 = minDistanceCells × CellWorldSize, 시작점 기준).
+    ///     처음 통과한 프레임에 Swiped 1회, 이후 손을 뗄 때까지 추가 발생 없음. 누른 뒤 판 밖으로 나가도 제스처는 이어진다.
+    ///   손을 뗌: 제스처 끝. 다음 누름부터 새 제스처.
+    /// Locked = true이면 새 제스처를 무시하고 진행 중 제스처를 취소한다. 풀어도 이미 누르고 있던 손가락은 다시 눌러야 한다.
+    /// Playing 여부는 보지 않는다. 상태에 따른 잠금은 CraftGridView가 Locked로 한다(명세).
+    /// 에디터(UNITY_EDITOR)에서는 방향키(Keyboard.current)도 Swiped를 낸다(키 1번 = 1회, Locked면 무시).
+    /// </summary>
+    public sealed class SwipeInput : MonoBehaviour
+    {
+        [Tooltip("같은 프리팹의 CraftGridView(B). 판 영역·칸 크기를 묻는다.")]
+        [SerializeField] private InterfaceRef<ISwipeArea> area;
+
+        [Tooltip("화면 좌표 → 월드 변환용 카메라(CameraRig 자식의 Main Camera).")]
+        [SerializeField] private Camera worldCamera;
+
+        [Tooltip("최소 이동 거리 = 이 값 × 칸 월드 크기(ISwipeArea.CellWorldSize). 0 이상. 기기 플레이테스트로 조정.")]
+        [SerializeField] private float minDistanceCells = 0.4f;
+
+        [Tooltip("큰 축 이동 ≥ 이 값 × 작은 축 이동일 때만 방향으로 인정(대각선 무시). 1 이상. 기기 플레이테스트로 조정.")]
+        [SerializeField] private float dominanceRatio = 1.5f;
+
+        private readonly SwipeGesture gesture = new SwipeGesture();
+        private ISwipeArea swipeArea;
+        private Pointer gesturePointer;   // 제스처를 시작한 포인터. Pointer.current가 다른 장치로 바뀌면 취소한다.
+        private bool locked;
+        private bool warnedCellSize;      // CellWorldSize가 잘못됐다는 경고를 이미 냈는지(값이 정상으로 돌아오면 다시 낼 수 있음)
+
+        /// <summary>제스처 1회당 1번(에디터 방향키는 키 1번당 1번). 핸들러 예외는 EventManager.Invoke로 격리된다.</summary>
+        public event Action<Direction> Swiped;
+
+        /// <summary>true면 새 제스처를 무시하고 진행 중 제스처를 취소한다. CraftGridView가 상태·연출에 따라 바꾼다.</summary>
+        public bool Locked
+        {
+            get => locked;
+            set
+            {
+                locked = value;
+                if (value) CancelGesture();
+            }
+        }
+
+        private void Awake()
+        {
+            swipeArea = area.Value;
+
+            bool ok = Require(swipeArea != null, "area")
+                      & Require(worldCamera != null, "worldCamera");
+            if (!ok) enabled = false;
+        }
+
+        private void OnDisable() => CancelGesture();
+
+        private void OnValidate()
+        {
+            // !(x >= 하한) 꼴은 NaN도 하한으로 돌린다(Mathf.Max(하한, NaN)은 NaN).
+            if (!(minDistanceCells >= 0f)) minDistanceCells = 0f;
+            if (!(dominanceRatio >= 1f)) dominanceRatio = 1f;
+        }
+
+        private void Update()
+        {
+            if (locked) return;
+#if UNITY_EDITOR
+            PollEditorKeys();
+            if (locked || !enabled) return;   // 방향키 Swiped 핸들러가 잠갔거나 껐을 수 있다.
+#endif
+            PollPointer();
+        }
+
+        private void PollPointer()
+        {
+            Pointer pointer = Pointer.current;
+            if (gesture.IsTracking && pointer != gesturePointer) CancelGesture();   // 장치가 빠졌거나 다른 포인터로 바뀜
+            if (pointer == null) return;
+
+            if (pointer.press.wasPressedThisFrame)
+            {
+                // 손 뗌을 놓쳐 이전 제스처가 남아 있어도 새 누름부터 다시 판단한다.
+                CancelGesture();
+                TryBeginGesture(pointer);
+            }
+
+            if (!gesture.IsTracking) return;
+
+            if (!pointer.press.isPressed)
+            {
+                gesture.End();
+                gesturePointer = null;
+                return;
+            }
+
+            float cellSize = swipeArea.CellWorldSize;
+            if (!IsValidCellSize(cellSize)) return;
+            Vector2 world = ScreenToWorld(pointer.position.ReadValue());
+            if (gesture.TryUpdate(world.x, world.y, minDistanceCells * cellSize, dominanceRatio, out Direction dir))
+                EventManager.Invoke(Swiped, dir);
+        }
+
+        // 누른 지점이 판 안이고 UI 위가 아닐 때만 시작한다. 누른 프레임에는 변위가 0이라 판정은 다음 프레임부터 의미가 있다.
+        private void TryBeginGesture(Pointer pointer)
+        {
+            Vector2 world = ScreenToWorld(pointer.position.ReadValue());
+            if (!swipeArea.ContainsWorldPoint(world) || IsPointerOverUI()) return;
+            gesture.Begin(world.x, world.y);
+            gesturePointer = pointer;
+        }
+
+        /// <summary>
+        /// UI(Raycast Target이 켜진 Graphic) 위인지. EventSystem이 없는 씬(개인 테스트 씬 등)에서는 항상 false.
+        /// 확인 필요: Input System UI 모듈(InputSystemUIInputModule)에서 인자 없는 IsPointerOverGameObject()는 '마지막으로 쓰인 포인터'를 본다.
+        /// 터치는 pointerId가 터치마다 따로 매겨져(touchId 기반) 이 호출로 터치가 잡히는지,
+        /// 누른 첫 프레임에 UI 모듈이 그 터치를 이미 처리했는지(EventSystem.Update와 이 Update의 순서)는 실기기에서 확인한다.
+        /// 안 되면 터치 id를 넘기는 IsPointerOverGameObject(int) 또는 RaycastAll로 바꾼다.
+        /// </summary>
+        private static bool IsPointerOverUI()
+        {
+            EventSystem eventSystem = EventSystem.current;
+            return eventSystem != null && eventSystem.IsPointerOverGameObject();
+        }
+
+        // 직교 카메라(CameraFitter)라 x·y는 깊이와 무관하지만, 원근 카메라여도 판 평면(이 오브젝트의 z)에 맞도록 깊이를 넘긴다.
+        private Vector2 ScreenToWorld(Vector2 screen)
+        {
+            float depth = transform.position.z - worldCamera.transform.position.z;
+            return worldCamera.ScreenToWorldPoint(new Vector3(screen.x, screen.y, depth));
+        }
+
+        // CellWorldSize가 0 이하·NaN·무한대이면(CraftGridView 초기화 전 등) 최소 거리를 정할 수 없으므로 판정하지 않는다.
+        private bool IsValidCellSize(float cellSize)
+        {
+            if (cellSize > 0f && !float.IsInfinity(cellSize))
+            {
+                warnedCellSize = false;
+                return true;
+            }
+            if (!warnedCellSize)
+            {
+                warnedCellSize = true;
+                Debug.LogWarning($"[Craft] SwipeInput: area.CellWorldSize가 {cellSize}라 스와이프를 판정하지 않습니다(0보다 큰 유한한 값이어야 함).", this);
+            }
+            return false;
+        }
+
+        private void CancelGesture()
+        {
+            gesture.Cancel();
+            gesturePointer = null;
+        }
+
+#if UNITY_EDITOR
+        // 에디터 전용: 방향키 1번 = Swiped 1회(포인터 제스처와 별개). 한 프레임에 여러 키가 눌리면 Up·Down·Left·Right 순으로 하나만 낸다.
+        private void PollEditorKeys()
+        {
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard == null) return;
+
+            if (keyboard.upArrowKey.wasPressedThisFrame) EventManager.Invoke(Swiped, Direction.Up);
+            else if (keyboard.downArrowKey.wasPressedThisFrame) EventManager.Invoke(Swiped, Direction.Down);
+            else if (keyboard.leftArrowKey.wasPressedThisFrame) EventManager.Invoke(Swiped, Direction.Left);
+            else if (keyboard.rightArrowKey.wasPressedThisFrame) EventManager.Invoke(Swiped, Direction.Right);
+        }
+#endif
+
+        private bool Require(bool present, string fieldName)
+        {
+            if (!present) Debug.LogError($"[Craft] SwipeInput: {fieldName}가 비어 있습니다.", this);
+            return present;
+        }
+    }
+}
