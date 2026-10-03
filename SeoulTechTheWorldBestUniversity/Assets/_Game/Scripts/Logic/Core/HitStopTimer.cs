@@ -11,11 +11,12 @@ namespace Game.Core
     {
         private readonly float maxSeconds;
 
-        /// <exception cref="ArgumentOutOfRangeException">maxSeconds가 0 이하이거나 NaN</exception>
+        /// <exception cref="ArgumentOutOfRangeException">maxSeconds가 0 이하·NaN·무한대</exception>
         public HitStopTimer(float maxSeconds)
         {
-            if (!(maxSeconds > 0f))
-                throw new ArgumentOutOfRangeException(nameof(maxSeconds), maxSeconds, "0보다 커야 합니다.");
+            if (!(maxSeconds > 0f) || float.IsInfinity(maxSeconds))
+                throw new ArgumentOutOfRangeException(nameof(maxSeconds), maxSeconds,
+                    "히트스톱 상한(초)은 0보다 큰 유한한 값이어야 합니다. GameManager 인스펙터의 maxHitStopSeconds를 확인하세요.");
             this.maxSeconds = maxSeconds;
         }
 

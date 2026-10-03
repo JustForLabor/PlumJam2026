@@ -147,7 +147,8 @@ namespace Game.Tests.CoreTests
         [TestCase(0f)]
         [TestCase(-1f)]
         [TestCase(float.NaN)]
-        public void Ctor_NonPositiveOrNaNMax_ThrowsArgumentOutOfRange(float max)
+        [TestCase(float.PositiveInfinity)]
+        public void Ctor_NonPositiveNaNOrInfiniteMax_ThrowsArgumentOutOfRange(float max)
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new HitStopTimer(max));
         }
