@@ -11,6 +11,8 @@ namespace Game.Combat
     /// Step 순서(10/3 결정):
     ///   ⓪ dt = 0(히트스톱·일시정지)이면 아무것도 하지 않는다.
     ///   ① 목표가 없거나 죽었으면 ITargetProvider.TryGetFrontmost로 다시 고른다(복귀 중에도 매 프레임 → 적이 나타나면 즉시 추격).
+    ///      목표를 잡을 때 생애 번호(ITarget.SpawnId)를 기억하고, 달라졌으면(죽어 풀로 돌아갔다가 새 적으로 다시 나옴)
+    ///      죽은 목표로 보고 다시 고른다(10/4 결정: 풀에서 다시 나온 새 적을 쫓지 않음).
     ///   ② 목표가 없으면 WaitingPosition으로 복귀 비행. 도착하면 host.Requeue(Power)(대기 자리가 차 있으면 소멸) 후 종료.
     ///   ③ 목표가 있으면 Homing 규칙으로 선회·전진(2D, z 무시). 속도 = MissileSpeedRatioPerSec × 전장 높이(매 프레임 읽음).
     ///      전장 높이가 0 이하·NaN·무한대면 숨기지 않고 InvalidOperationException(Layout 쪽 오류).
@@ -27,6 +29,7 @@ namespace Game.Combat
 
         private FireController host;
         private ITarget target;
+        private int targetSpawnId;  // target을 잡을 때의 ITarget.SpawnId
         private float headingDeg;  // 0 = 위(+Y), 양수 = 반시계
 
         /// <summary>지금 위력. 이월하면 Overflow로 바뀐다. 출격 전·반환 뒤 0.</summary>
@@ -68,7 +71,7 @@ namespace Game.Combat
             if (dt == 0f) return true;
 
             // ①
-            if (!IsAlive(target)) Retarget();
+            if (!HasLiveTarget()) Retarget();
 
             // ②·③ 목표가 없으면 대기 위치로 돌아간다. IPlayfield 값은 해상도에 따라 바뀌므로 매 프레임 읽는다.
             CombatConfig config = host.Config;
@@ -88,7 +91,7 @@ namespace Game.Combat
                 return false;
             }
 
-            // ④ ①에서 살아 있는 목표만 남겼고 그 뒤 피격까지 다른 코드가 끼지 않으므로 ReceiveHit은 살아 있는 목표에만 불린다.
+            // ④ ①에서 살아 있고 잡을 때와 같은 생애인 목표만 남겼고 그 뒤 피격까지 다른 코드가 끼지 않으므로 ReceiveHit은 살아 있는 목표에만 불린다.
             // 피격 이벤트에서 이 미사일이 풀에 반환되면 target·Power가 비워지므로 메시지용으로 먼저 잡아 둔다.
             ITarget struck = target;
             int power = Power;
@@ -117,12 +120,22 @@ namespace Game.Combat
             if (trail != null) trail.Clear();
         }
 
-        // 선두 적을 목표로. 살아 있는 목표를 얻었으면 true.
+        // 선두 적을 목표로 잡고 그 생애 번호를 기억한다. 살아 있는 목표를 얻었으면 true.
         private bool Retarget()
         {
-            target = host.Targets.TryGetFrontmost(out ITarget next) && IsAlive(next) ? next : null;
-            return target != null;
+            if (host.Targets.TryGetFrontmost(out ITarget next) && IsAlive(next))
+            {
+                target = next;
+                targetSpawnId = next.SpawnId;
+                return true;
+            }
+            target = null;
+            targetSpawnId = 0;
+            return false;
         }
+
+        // 목표가 살아 있고 잡을 때와 같은 생애인지. SpawnId가 바뀌었으면 같은 오브젝트라도 풀에서 다시 나온 다른 적이다.
+        private bool HasLiveTarget() => IsAlive(target) && target.SpawnId == targetSpawnId;
 
         // 미사일 속도의 기준. 0 이하면 미사일이 멈추고 NaN·무한대면 위치가 망가지므로 값이 생기는 곳(Layout)의 오류로 막는다.
         private float ReadBattlefieldHeight()
@@ -139,6 +152,7 @@ namespace Game.Combat
         {
             host = null;
             target = null;
+            targetSpawnId = 0;
             Power = 0;
             headingDeg = 0f;
         }
