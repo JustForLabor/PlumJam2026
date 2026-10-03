@@ -5,7 +5,8 @@ using UnityEngine.Pool;
 
 namespace Game.Common
 {
-    /// <summary>Main-thread component pool. maxSize limits retained items, not active items.</summary>
+    /// <summary>Main-thread component pool. maxSize limits retained items, not active items.
+    /// Dispose destroys all objects created by the pool without calling IPoolable.OnPoolRelease on active items.</summary>
     public sealed class ComponentPool<T> : IDisposable where T : Component
     {
         private readonly ObjectPool<T> pool;
@@ -53,7 +54,11 @@ namespace Game.Common
         {
             ThrowIfDisposed();
             buffer.Clear(); buffer.AddRange(active);
-            foreach (var item in buffer) Release(item);
+            foreach (var item in buffer)
+            {
+                if (item == null) { active.Remove(item); continue; }
+                Release(item);
+            }
             buffer.Clear();
         }
         /// <summary>Destroys inactive items only. Active items can still be returned.</summary>
@@ -61,7 +66,9 @@ namespace Game.Common
         public void Dispose()
         {
             if (disposed) return;
-            ReleaseAll();
+            foreach (var item in active)
+                if (item != null) UnityEngine.Object.Destroy(item.gameObject);
+            active.Clear();
             pool.Clear();
             if (storage != null) UnityEngine.Object.Destroy(storage.gameObject);
             disposed = true;
