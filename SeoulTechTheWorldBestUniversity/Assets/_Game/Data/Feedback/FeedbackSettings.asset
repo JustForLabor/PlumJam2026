@@ -13,6 +13,11 @@ MonoBehaviour:
   m_Name: FeedbackSettings
   m_EditorClassIdentifier: 
   sfxEnabled: 1
+  cameraShakeEnabled: 1
+  gridWiggleEnabled: 1
+  hitStopEnabled: 1
+  shakeIntensity: 1
+  hitStopScale: 1
   mergeScale: 0000000002000000040000000700000009000000
   mergeBaseSemitone: -7
   comboMaxSteps: 4
@@ -22,3 +27,17 @@ MonoBehaviour:
   bigMergeLevel: 6
   firePitchPerLevel: -0.03
   fireMinPitch: 0.5
+  shakeMaxOffset: 0.3
+  shakeFrequency: 25
+  traumaDecayPerSec: 1.6
+  killTrauma: 0.12
+  bossKillTrauma: 0.7
+  lineHitTrauma: 0.45
+  bossWarningTrauma: 0.3
+  bigMergeTrauma: 0.08
+  wiggleAmplitude: 0.12
+  wiggleDuration: 0.25
+  wiggleCycles: 3
+  killHitStop: 0
+  bossKillHitStop: 0.12
+  lineHitStop: 0.05
