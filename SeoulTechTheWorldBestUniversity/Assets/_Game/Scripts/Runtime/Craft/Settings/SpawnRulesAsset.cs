@@ -1,0 +1,97 @@
+using System;
+using UnityEngine;
+
+namespace Game.Craft
+{
+    /// <summary>블록 생성 "조건" 설정 SO. 기본값 = 2048 규칙. ToRules()는 매번 새 SpawnRules를 만든다.</summary>
+    [CreateAssetMenu(menuName = "Game/Craft/SpawnRules", fileName = "SpawnRules")]
+    public sealed class SpawnRulesAsset : ScriptableObject
+    {
+        /// <summary>타이머 생성을 켤 때의 최소 주기(초). 너무 작으면 큰 dt 한 번에 생성 루프가 많이 돈다(PR #2 리뷰).</summary>
+        public const float MinTimerInterval = 0.05f;
+
+        [Serializable]
+        private struct LevelWeight
+        {
+            [Tooltip("생성 레벨(1 이상)")] public int level;
+            [Tooltip("가중치(0 이상, 0이면 생성 안 함)")] public int weight;
+
+            public LevelWeight(int level, int weight)
+            {
+                this.level = level;
+                this.weight = weight;
+            }
+        }
+
+        [Header("생성 조건")]
+        [Tooltip("유효 이동 1회당 생성 수")]
+        [Min(0)] [SerializeField] private int perMove = 1;
+        [Tooltip("타이머 생성 주기(초). 0 = 끔. 켤 때는 0.05초 이상")]
+        [Min(0f)] [SerializeField] private float interval;
+        [Tooltip("타이머 주기마다 생성 수")]
+        [Min(0)] [SerializeField] private int perTimer = 1;
+        [Tooltip("적 처치 1회당 생성 수")]
+        [Min(0)] [SerializeField] private int perKill;
+
+        [Header("생성 레벨 (가중치)")]
+        [SerializeField] private LevelWeight[] levels = { new LevelWeight(1, 90), new LevelWeight(2, 10) };
+
+        [Header("시작 · 가득 참 · 리필")]
+        [Tooltip("라운드 시작 때 생성 수")]
+        [Min(0)] [SerializeField] private int startCount = 2;
+        [Tooltip("가득 찼을 때 처리. PauseSpawn = 남은 생성 버림(게임오버 아님)")]
+        [SerializeField] private WhenFullPolicy whenFull = WhenFullPolicy.PauseSpawn;
+        [Tooltip("발사로 그리드가 완전히 비면 즉시 생성할 수(0 = 끔). 팀장 결정")]
+        [Min(0)] [SerializeField] private int emptyRefillCount = 2;
+
+        /// <summary>Logic 설정 복사본. 판 조건 검사(Validate)는 TileSpawner 생성 때 한다.</summary>
+        /// <exception cref="ArgumentException">levels가 비었거나 레벨 &lt; 1·가중치 &lt; 0인 항목(몇 번째인지 메시지에 표시)</exception>
+        public SpawnRules ToRules()
+        {
+            if (levels == null || levels.Length == 0)
+                throw new ArgumentException($"[Craft] {name}: levels가 비어 있습니다.", nameof(levels));
+
+            var weighted = new WeightedLevel[levels.Length];
+            for (int i = 0; i < levels.Length; i++)
+            {
+                LevelWeight entry = levels[i];
+                if (entry.level < 1 || entry.weight < 0)
+                    throw new ArgumentException($"[Craft] {name}: levels[{i}] = (레벨 {entry.level}, 가중치 {entry.weight}). 레벨은 1 이상, 가중치는 0 이상이어야 합니다.", nameof(levels));
+                weighted[i] = new WeightedLevel(entry.level, entry.weight);
+            }
+
+            return new SpawnRules
+            {
+                PerMove = perMove,
+                Interval = interval,
+                PerTimer = perTimer,
+                PerKill = perKill,
+                Levels = weighted,
+                StartCount = startCount,
+                WhenFull = whenFull,
+                EmptyRefillCount = emptyRefillCount
+            };
+        }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            if (interval > 0f && interval < MinTimerInterval)
+            {
+                Debug.LogWarning($"[Craft] {name}: interval {interval}초는 너무 짧아 {MinTimerInterval}초로 맞춥니다(0 = 끔).", this);
+                interval = MinTimerInterval;
+            }
+
+            // 인스펙터 입력 경계: 잘못된 값을 바로 알린다. 판 MaxLevel 검사는 TileSpawner 생성 때.
+            try
+            {
+                ToRules().Validate(0);
+            }
+            catch (ArgumentException e)
+            {
+                Debug.LogException(e, this);
+            }
+        }
+#endif
+    }
+}
