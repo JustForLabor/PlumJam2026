@@ -35,15 +35,16 @@ namespace Game.Enemies
         private void Awake()
         {
             field = playfield.Value;
-            try
+            if (field == null || registry == null || waveData == null || poolRoot == null)
             {
-                if (field == null || registry == null || waveData == null || poolRoot == null || spawnOffsetRatio < 0f ||
-                    float.IsNaN(spawnOffsetRatio) || float.IsInfinity(spawnOffsetRatio)) throw new ArgumentException("Missing or invalid references.");
-                waveData.Validate(); contact = contactRule != null ? contactRule.Create() : new PointContactRule();
-                schedule = new SpawnSchedule(waveData.StartSpawnInterval, waveData.XMargin01, waveData.Normals.Length,
-                    seed == 0 ? new System.Random() : new System.Random(seed)); configured = true;
+                Debug.LogError("[Enemies] Spawner의 playfield, registry, waveData, poolRoot 연결을 확인하세요.", this);
+                enabled = false; return;
             }
-            catch (ArgumentException error) { Debug.LogError("[Enemies] Spawner: " + error.Message, this); enabled = false; }
+            if (spawnOffsetRatio < 0f || float.IsNaN(spawnOffsetRatio) || float.IsInfinity(spawnOffsetRatio))
+                throw new ArgumentOutOfRangeException(nameof(spawnOffsetRatio), "출발 높이 비율은 유한한 0 이상의 값이어야 합니다.");
+            waveData.Validate(); contact = contactRule != null ? contactRule.Create() : new PointContactRule();
+            schedule = new SpawnSchedule(waveData.StartSpawnInterval, waveData.XMargin01, waveData.Normals.Length,
+                seed == 0 ? new System.Random() : new System.Random(seed)); configured = true;
         }
         private void OnEnable()
         {
@@ -84,7 +85,7 @@ namespace Game.Enemies
         public Enemy Spawn(EnemyData data, Vector3 position, float hpScale = 1f, float speedScale = 1f)
         {
             if (!configured) throw new InvalidOperationException("Spawner is not configured.");
-            if (clearing) return null; // Despawn hooks cannot repopulate a round being cleared.
+            if (clearing) throw new InvalidOperationException("라운드 정리(DespawnAll) 중에는 Spawn할 수 없습니다. 훅의 OnExit에서 reason이 Despawned인지 확인하세요.");
             if (data == null) throw new ArgumentNullException(nameof(data)); data.Validate();
             var pool = PoolFor(data); var enemy = pool.Get(position, Quaternion.identity);
             owners.Add(enemy, pool); enemy.Ended += OnEnded; enemy.Spawner = this;
