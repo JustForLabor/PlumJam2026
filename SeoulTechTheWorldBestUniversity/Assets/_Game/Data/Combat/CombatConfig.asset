@@ -15,6 +15,7 @@ MonoBehaviour:
   minManualInterval: 0.3
   launchInterval: 0.1
   maxWaiting: 1
+  waitingSlotsPerLevel: 1
   waitingOffset: {x: 0, y: 0.6}
   waitingSlotSpacing: 0.35
   missileSpeedRatioPerSec: 1.5
@@ -24,3 +25,5 @@ MonoBehaviour:
   baseDamagePerUpgradeLevel: 1
   multiplierByLevel: 01000000020000000400000008000000100000002000000040000000
   carryOverByDefault: 1
+  critChancePerLevel: 0.05
+  critMultiplier: 2

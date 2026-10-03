@@ -43,11 +43,12 @@ namespace Game.Feedback
         /// <param name="scale">프리팹 크기에 곱할 배율(0보다 큼)</param>
         /// <param name="lifetime">떠 있는 시간(초, 0보다 큼)</param>
         /// <param name="rise">수명 동안 올라갈 거리(월드 유닛, 0 이상)</param>
+        /// <param name="prefix">숫자 앞에 붙일 글자(치명타 "CRIT " 등). null이면 숫자만</param>
         /// <exception cref="ArgumentOutOfRangeException">damage 음수, scale·lifetime이 0 이하·NaN·무한대, rise가 음수·NaN·무한대</exception>
         /// <exception cref="InvalidOperationException">
         /// 초기화 전·실패, 이미 표시 중(Finished 발행·풀 반환 전), 비활성 계층(Update가 돌지 않아 Finished가 오지 않음), Finished 구독자 없음
         /// </exception>
-        public void Show(int damage, Color color, float scale, float lifetime, float rise)
+        public void Show(int damage, Color color, float scale, float lifetime, float rise, string prefix = null)
         {
             RequireInitialized();
             if (playing)
@@ -64,7 +65,7 @@ namespace Game.Feedback
                     "Show 전에 Finished를 구독하세요.");
 
             // 인자 검사를 상태 변경보다 먼저 한다(실패하면 아무것도 바뀌지 않음).
-            string text = NumberFormat.Compact(damage);
+            string text = prefix + NumberFormat.Compact(damage);
             RequirePositive(scale, nameof(scale));
             RequirePositive(lifetime, nameof(lifetime));
             if (!(rise >= 0f) || float.IsInfinity(rise))

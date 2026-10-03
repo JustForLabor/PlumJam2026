@@ -10,9 +10,16 @@ namespace Game.Core
         public static event Action<bool> FireNowAvailabilityChanged;
         public static void RaiseFireNowAvailabilityChanged(bool canFire) => Invoke(FireNowAvailabilityChanged, canFire);
 
-        /// <summary>탄약 소모 성공. power = IPowerFormula.PowerOf(level), level = 소모한 블록 레벨.</summary>
+        /// <summary>탄약 소모 성공. power = IPowerFormula.PowerOf(level)(치명타면 × CombatConfig.critMultiplier), level = 소모한 블록 레벨.</summary>
         public static event Action<int, int> Fired;
         public static void RaiseFired(int power, int level) => Invoke(Fired, power, level);
+
+        /// <summary>
+        /// 치명타 발사(10/4 T38). 발사 때 미사일 1발마다 판정해 치명타면 Fired 바로 다음에 발행한다(명중 시점이 아님).
+        /// position = 출격 대기 위치(FireController.WaitingPosition), damage = 배율을 곱한 미사일 위력(= 같은 발사의 Fired power).
+        /// </summary>
+        public static event Action<Vector3, int> CriticalHit;
+        public static void RaiseCriticalHit(Vector3 position, int damage) => Invoke(CriticalHit, position, damage);
 
         /// <summary>대기열이 가득 차 위력이 작은 미사일이 사라짐(블록은 이미 소모됨). 소멸 효과는 CombatVfxDirector(T25)가 구독.</summary>
         public static event Action<int> MissileDiscarded;
@@ -31,6 +38,7 @@ namespace Game.Core
         {
             FireNowAvailabilityChanged = null;
             Fired = null;
+            CriticalHit = null;
             MissileDiscarded = null;
             Misfired = null;
             MissileQueueChanged = null;

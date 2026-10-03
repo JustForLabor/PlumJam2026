@@ -9,6 +9,14 @@ namespace Game.Core
         CarryOver = 1,
         MaxHp = 2,
         SkillArea = 3,
-        SkillPierce = 4
+        SkillPierce = 4,
+        /// <summary>그리드 크기(Craft, B). 10/4 T32 상점.</summary>
+        GridSize = 5,
+        /// <summary>빈 그리드 보충 수(Craft, B). 10/4 T32 상점.</summary>
+        RefillCount = 6,
+        /// <summary>치명타 확률(Combat, A). 레벨 × CombatConfig.critChancePerLevel. 10/4 T32 상점.</summary>
+        CritChance = 7,
+        /// <summary>대기 미사일 칸(Combat, A). 상한 = maxWaiting + 레벨 × CombatConfig.waitingSlotsPerLevel. 10/4 T38.</summary>
+        WaitingSlots = 8
     }
 }
