@@ -10,9 +10,11 @@ namespace Game.Feedback
     /// 매 프레임 '기준 위치 + 곡선값'으로 절대 위치를 쓰므로, 흔들리는 중에 다시 Play해도 어긋남이 쌓이지 않고 기준 위치에서 처음부터 다시 흔든다.
     /// scaled 시간(Time.deltaTime): 그리드는 게임 화면의 일부라 일시정지·히트스톱 동안 함께 멈춘다(불발은 일시정지 중에 생기지 않고,
     /// 멈춘 화면에서 그리드만 흔들리면 어색하다). 일시정지 중에 Play되면 elapsed 0(기준 위치)에서 기다렸다가 재개 때 흔든다.
+    /// 수치 3개는 FeedbackDirector가 Bind한 FeedbackSettings에서 매 프레임 읽고, 묶이지 않았으면(개인 씬) 자기 인스펙터 값을 쓴다.
     /// </summary>
     public sealed class GridWiggle : MonoBehaviour
     {
+        [Header("Bind 전(개인 씬)에만 쓰는 값. 묶이면 FeedbackSettings 값")]
         [Tooltip("최대 좌우 이동(월드 유닛)")]
         [Min(0f)] [SerializeField] private float wiggleAmplitude = 0.12f;
         [Tooltip("흔들림 시간(초)")]
@@ -20,12 +22,25 @@ namespace Game.Feedback
         [Tooltip("왕복 횟수")]
         [Min(1)] [SerializeField] private int wiggleCycles = 3;
 
+        private FeedbackSettings _settings;
         private Vector3 _restPosition;
         private float _elapsed;
         private bool _initialized;
 
         /// <summary>흔드는 중인지.</summary>
         public bool IsPlaying { get; private set; }
+
+        /// <summary>
+        /// 이동·시간·왕복 횟수를 이 설정에서 읽게 한다(FeedbackDirector가 런타임 복사본을 넘김).
+        /// 참조만 저장하므로 Awake 전에 불러도 된다(Director와의 Awake 순서는 보장되지 않음). 다시 부르면 새 설정으로 바꾼다.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">settings가 null</exception>
+        public void Bind(FeedbackSettings settings)
+        {
+            if (settings == null)
+                throw new ArgumentNullException(nameof(settings), "[Feedback] GridWiggle.Bind: settings가 null입니다.");
+            _settings = settings;
+        }
 
         /// <summary>
         /// 처음부터 흔든다. 흔드는 중이면 기준 위치로 되돌리고 다시 시작한다.
@@ -72,14 +87,19 @@ namespace Game.Feedback
             if (!IsPlaying)
                 return;
 
+            // 수치는 매 프레임 읽어 플레이 중 변경이 바로 반영된다. Unity null 비교라 설정 복사본이 파괴되면 자기 인스펙터 값으로 돌아간다.
+            bool bound = _settings != null;
+            float duration = bound ? _settings.WiggleDuration : wiggleDuration;
             _elapsed += Time.deltaTime;
-            if (_elapsed >= wiggleDuration)
+            if (_elapsed >= duration)
             {
                 Stop();
                 return;
             }
 
-            float x = Wiggle.Evaluate(_elapsed, wiggleDuration, wiggleCycles) * wiggleAmplitude;
+            int cycles = bound ? _settings.WiggleCycles : wiggleCycles;
+            float amplitude = bound ? _settings.WiggleAmplitude : wiggleAmplitude;
+            float x = Wiggle.Evaluate(_elapsed, duration, cycles) * amplitude;
             transform.localPosition = new Vector3(_restPosition.x + x, _restPosition.y, _restPosition.z);
         }
 
