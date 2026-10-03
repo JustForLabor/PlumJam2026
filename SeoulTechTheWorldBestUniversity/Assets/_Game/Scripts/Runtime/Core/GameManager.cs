@@ -5,8 +5,15 @@ namespace Game.Core
     /// <summary>
     /// 게임 상태와 Time.timeScale의 유일한 소유자(허용된 싱글톤 2개 중 하나).
     /// RoundStats를 생성·소유해 라운드 결과를 집계한다(Seconds는 Playing일 때만 scaled dt로 늘어난다).
-    /// 상태 전환(UI 요청·PlayerDefeated·앱 일시정지)은 T06에서 이어서 채운다.
-    /// 그 전까지 State는 Boot에 머물러 RequestHitStop은 호출해도 적용되지 않는다.
+    /// 상태는 UI 요청 이벤트·PlayerDefeated로만 바뀌고 공개 전환 메서드는 없다. 전환 표(요청 → 발행):
+    ///   Boot→Menu: Start 자동 → StateChanged
+    ///   Menu→Playing: StartRequested, GameOver·Paused→Playing: RestartRequested → 새 라운드(RoundStarted → StateChanged)
+    ///   Paused→Playing: ResumeRequested(이어하기) → StateChanged
+    ///   Playing→Paused: PauseRequested → StateChanged
+    ///   Playing→GameOver: PlayerDefeated → StateChanged → RoundEnded(LastResult)
+    ///   Paused·GameOver→Menu: MenuRequested → StateChanged
+    /// Paused에서 Restart·Menu는 중도 포기라 RoundEnded가 없다(번 재화는 유지, 결과 화면 없음).
+    /// 전환마다 히트스톱을 취소하고 timeScale을 맞춘다(Paused만 0, 나머지 1). 표에 없는 요청(같은 프레임 중복 포함)은 조용히 무시한다.
     /// </summary>
     [DefaultExecutionOrder(-100)]
     public sealed class GameManager : MonoBehaviour
@@ -52,12 +59,32 @@ namespace Game.Core
             // 중복 인스턴스는 Awake에서 Destroy를 예약해도 프레임 끝까지 살아 있어 OnEnable이 먼저 불린다. 구독하지 않는다.
             if (Instance != this) return;
             roundStats.Subscribe();
+            EventManager.StartRequested += OnStartRequested;
+            EventManager.PauseRequested += OnPauseRequested;
+            EventManager.ResumeRequested += OnResumeRequested;
+            EventManager.RestartRequested += OnRestartRequested;
+            EventManager.MenuRequested += OnMenuRequested;
+            EventManager.PlayerDefeated += OnPlayerDefeated;
         }
 
         private void OnDisable()
         {
             // 해제는 조건 없이 한다(구독하지 않은 이벤트를 빼도 무해). 중복 인스턴스는 roundStats가 없다.
             roundStats?.Unsubscribe();
+            EventManager.StartRequested -= OnStartRequested;
+            EventManager.PauseRequested -= OnPauseRequested;
+            EventManager.ResumeRequested -= OnResumeRequested;
+            EventManager.RestartRequested -= OnRestartRequested;
+            EventManager.MenuRequested -= OnMenuRequested;
+            EventManager.PlayerDefeated -= OnPlayerDefeated;
+        }
+
+        private void Start()
+        {
+            // 중복 인스턴스는 Destroy가 프레임 끝이라 Start가 불릴 수 있다.
+            if (Instance != this || State != GameState.Boot) return;
+            GameState from = EnterState(GameState.Menu);
+            EventManager.RaiseStateChanged(from, GameState.Menu);
         }
 
         private void OnDestroy()
@@ -77,7 +104,7 @@ namespace Game.Core
 
         /// <summary>
         /// 히트스톱 요청(초). Playing일 때만 적용하고 그 외 상태·0 이하는 무시한다.
-        /// 겹치면 긴 쪽을 유지하고 maxHitStopSeconds를 넘지 않는다. 상태가 바뀌면 즉시 취소된다(T06).
+        /// 겹치면 긴 쪽을 유지하고 maxHitStopSeconds를 넘지 않는다. 상태가 바뀌면 즉시 취소된다.
         /// Time.timeScale은 GameManager만 바꾸므로 다른 모듈은 이 메서드만 호출한다.
         /// </summary>
         public void RequestHitStop(float seconds)
@@ -85,6 +112,71 @@ namespace Game.Core
             if (hitStop == null || State != GameState.Playing) return;
             if (hitStop.Request(seconds))
                 Time.timeScale = hitStopTimeScale;
+        }
+
+        private void OnStartRequested()
+        {
+            if (State == GameState.Menu) StartNewRound();
+        }
+
+        private void OnRestartRequested()
+        {
+            // Paused에서 재시작은 중도 포기라 이전 라운드의 RoundEnded를 발행하지 않는다.
+            if (State == GameState.GameOver || State == GameState.Paused) StartNewRound();
+        }
+
+        private void OnResumeRequested()
+        {
+            if (State != GameState.Paused) return;
+            GameState from = EnterState(GameState.Playing);
+            EventManager.RaiseStateChanged(from, GameState.Playing);
+        }
+
+        private void OnPauseRequested() => Pause();
+
+        private void OnMenuRequested()
+        {
+            // Paused→Menu는 중도 포기라 RoundEnded를 발행하지 않는다.
+            if (State != GameState.Paused && State != GameState.GameOver) return;
+            GameState from = EnterState(GameState.Menu);
+            EventManager.RaiseStateChanged(from, GameState.Menu);
+        }
+
+        private void OnPlayerDefeated()
+        {
+            if (State != GameState.Playing) return;
+            // 결과를 먼저 저장해 StateChanged(→GameOver) 구독자도 LastResult를 읽을 수 있게 한다.
+            LastResult = roundStats.Build();
+            GameState from = EnterState(GameState.GameOver);
+            EventManager.RaiseStateChanged(from, GameState.GameOver);
+            EventManager.RaiseRoundEnded(LastResult);
+        }
+
+        /// <summary>Playing→Paused. 그 외 상태(이미 Paused 포함)에서는 무시한다.</summary>
+        private void Pause()
+        {
+            if (State != GameState.Playing) return;
+            GameState from = EnterState(GameState.Paused);
+            EventManager.RaiseStateChanged(from, GameState.Paused);
+        }
+
+        /// <summary>새 라운드: Playing 진입 → 집계 리셋 → RoundStarted → StateChanged(→Playing).</summary>
+        private void StartNewRound()
+        {
+            GameState from = EnterState(GameState.Playing);
+            roundStats.Begin();
+            EventManager.RaiseRoundStarted();
+            EventManager.RaiseStateChanged(from, GameState.Playing);
+        }
+
+        /// <summary>전환 공통: 히트스톱 취소 → timeScale을 상태 값으로 → State 변경. 이전 상태를 돌려주고 발행은 호출한 쪽이 한다.</summary>
+        private GameState EnterState(GameState next)
+        {
+            GameState from = State;
+            hitStop.Cancel();
+            Time.timeScale = next == GameState.Paused ? 0f : 1f;
+            State = next;
+            return from;
         }
     }
 }
