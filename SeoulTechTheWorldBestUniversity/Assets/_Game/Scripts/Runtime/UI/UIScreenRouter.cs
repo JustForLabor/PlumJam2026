@@ -8,6 +8,7 @@ namespace Game.UI
     {
         [SerializeField] private UIScreenPanel[] panels;
         private bool received;
+        private bool started;
         public UiScreen Current {get;private set;}
         private void Awake()
         {
@@ -23,10 +24,16 @@ namespace Game.UI
             Apply(UiScreen.None);
         }
         private void Invalid(){Debug.LogError("[UI] Missing or duplicate screen panels.",this);enabled=false;}
-        private void OnEnable(){if(enabled)EventManager.StateChanged+=Changed;}
+        private void OnEnable()
+        {
+            if(!enabled)return;
+            EventManager.StateChanged+=Changed;
+            if(started&&GameManager.Instance!=null)Apply(UiScreenRules.Resolve(GameManager.Instance.State));
+        }
         private void OnDisable(){EventManager.StateChanged-=Changed;}
         private void Start()
         {
+            started=true;
             if(received)return;
             if(GameManager.Instance!=null)Apply(UiScreenRules.Resolve(GameManager.Instance.State));
             else {Debug.LogWarning("[UI] No initial StateChanged; showing Menu.",this);Apply(UiScreen.Menu);}
