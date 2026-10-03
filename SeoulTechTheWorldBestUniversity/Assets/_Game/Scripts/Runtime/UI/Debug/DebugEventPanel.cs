@@ -39,7 +39,7 @@ namespace Game.UI
             hearts=maxHearts;EventManager.RaiseHealthChanged(hearts,maxHearts);EventManager.RaiseWaveStarted(wave,false);
             EventManager.RaiseLoadedLevelChanged(5);EventManager.RaiseFireNowAvailabilityChanged(available);
             EventManager.RaiseMissileQueueChanged(0);SetState(GameState.Playing);
-            if(hint!=null)hint.text="HUD 검증\n[ ] 하트 · W/B 웨이브\n0~7 장전 · P 기본 위력\nT/Y 발사 게이지 · Q/E 대기\nA 발사 가능 · M 불발\nF1~F4 상태 · R 결과";
+            if(hint!=null)hint.text="HUD 검증\n[ ] 하트 · W/B 웨이브\n0~7 장전 · P 기본 위력\nQ/E 대기\nA 발사 가능 · M 불발\nF1~F4 상태 · R 결과";
         }
         private void SetState(GameState to){var from=state;state=to;EventManager.RaiseStateChanged(from,to);}
         private void StateHint(GameState from,GameState to){if(hint!=null)hint.enabled=to==GameState.Playing;}
@@ -59,8 +59,6 @@ namespace Game.UI
             if(k.digit6Key.wasPressedThisFrame)EventManager.RaiseLoadedLevelChanged(6);
             if(k.digit7Key.wasPressedThisFrame)EventManager.RaiseLoadedLevelChanged(7);
             if(k.pKey.wasPressedThisFrame){baseDamage=baseDamage==1?2:1;formula.SetBase(baseDamage);}
-            if(k.tKey.wasPressedThisFrame)EventManager.RaiseFireTimerReset(3f);
-            if(k.yKey.wasPressedThisFrame)EventManager.RaiseFireTimerReset(1f);
             if(k.qKey.wasPressedThisFrame)EventManager.RaiseMissileQueueChanged(waiting=Mathf.Max(0,waiting-1));
             if(k.eKey.wasPressedThisFrame)EventManager.RaiseMissileQueueChanged(++waiting);
             if(k.aKey.wasPressedThisFrame)EventManager.RaiseFireNowAvailabilityChanged(available=!available);

@@ -10,6 +10,7 @@ namespace Game.Feedback
     /// 1~6 Merged(레벨 2~7) · C ComboChanged(+1) · F Fired(레벨 1) · G Fired(레벨 8) · M Misfired · H EnemyHit(남은 HP 있음)
     /// K EnemyKilled · B EnemyKilled(보스) · L EnemyReachedLine · W WaveStarted(2) · V WaveStarted(보스) · R RoundStarted · O StateChanged(→GameOver)
     /// X 타격 폭주(EnemyHit burstCount번을 한 프레임에) · Z AudioManager.StopAllSfx
+    /// A 한 이동 병합 3건(레벨 2·3·4를 한 프레임에, 병합마다 ComboChanged +1. 머지음 순차 재생·콤보 배정 확인)
     /// </summary>
     public sealed class FeedbackDebugKeys : MonoBehaviour
     {
@@ -48,6 +49,15 @@ namespace Game.Feedback
             {
                 for (int i = 0; i < burstCount; i++)
                     EventManager.RaiseEnemyHit(Vector3.zero, 1, 5);
+            }
+
+            if (keyboard.aKey.wasPressedThisFrame)
+            {
+                for (int level = 2; level <= 4; level++)
+                {
+                    EventManager.RaiseComboChanged(++_combo);
+                    EventManager.RaiseMerged(level);
+                }
             }
         }
     }
