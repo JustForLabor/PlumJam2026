@@ -11,7 +11,10 @@ namespace Game.Core
         /// <summary>전장 영역(월드). 적 스폰 X 범위, 상단 y.</summary>
         Rect BattlefieldWorld { get; }
 
-        /// <summary>= BattlefieldWorld.yMin. 이 y 아래로 내려오면 방어선 도달.</summary>
+        /// <summary>
+        /// 방어선 y(월드). 기본은 BattlefieldWorld.yMin(전장 아래 끝)이고 Layout의 방어선 위치 규칙으로 바꿀 수 있다.
+        /// 적이 닿았는지는 Enemies의 닿음 판정 규칙이 정한다. 적 이동 거리 = 스폰 y − DefenseLineY.
+        /// </summary>
         float DefenseLineY { get; }
 
         /// <summary>포대 위치. 미사일 대기 위치 = 포대 위 오프셋.</summary>
