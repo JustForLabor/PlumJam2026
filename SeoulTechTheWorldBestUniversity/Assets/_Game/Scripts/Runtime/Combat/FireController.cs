@@ -13,6 +13,7 @@ namespace Game.Combat
     ///   → ⑤ 활성 미사일을 역순으로 Step, 끝난 미사일은 풀 반환(T12) → 즉시 발사 가능 여부 변화 알림.
     /// RoundStarted·Menu 진입 때 대기열을 비우고 날아가는 미사일을 모두 풀에 돌려준다.
     /// GameOver·Paused에서는 Step하지 않으므로 미사일은 그 자리에 멈춰 있다.
+    /// Playing이어도 Time.deltaTime이 0(히트스톱)인 프레임은 출격(④)·미사일 Step(⑤)을 포함해 아무것도 구동하지 않는다.
     /// Playing일 때만 구동한다. Playing 여부는 StateChanged로 캐시하고, 켜질 때만 GameManager.Instance.State를 한 번 읽는다(폴링하지 않음).
     /// </summary>
     public sealed class FireController : MonoBehaviour
@@ -180,7 +181,12 @@ namespace Game.Combat
             // GameOver에서 날아가던 미사일은 Step하지 않으므로 그 자리에 멈춰 있다.
             if (!playing) return;
 
+            // 히트스톱·일시정지(deltaTime 0)에는 아무것도 구동하지 않는다(10/3 결정: 멈춘 동안은 아무것도 안 함).
+            // 출격(④)은 냉각이 끝나 있으면 LaunchQueue.Tick(0)으로도 꺼내지므로 반드시 건너뛴다.
+            // 발사 타이머는 Remaining > 0이라 Tick(0)으로 만료되지 않으므로 함께 건너뛰어도 결과가 같다.
             float dt = Time.deltaTime;
+            if (dt == 0f) return;
+
             if (timer.Tick(dt)) Fire();
             LaunchNext(dt);
             StepMissiles(dt);
