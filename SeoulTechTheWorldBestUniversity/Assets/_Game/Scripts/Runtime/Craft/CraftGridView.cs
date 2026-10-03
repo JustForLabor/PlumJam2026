@@ -142,15 +142,30 @@ namespace Game.Craft
         /// 판 규칙·생성 규칙으로 Logic(MergeGrid·TileSpawner·AmmoProvider·ComboTracker)을 새로 만들고 뷰 버퍼·판 그림을 그 크기에 맞춘다.
         /// 기존 Logic이 있으면 구독을 끊고 버린다(블록 뷰는 모두 풀로). Awake와, 그리드 크기·리필 레벨이 바뀐 라운드 시작에서 부른다.
         /// </summary>
-        /// <exception cref="ArgumentException">규칙이 서로 맞지 않음(예: 생성 레벨이 판 MaxLevel 초과)</exception>
+        /// <exception cref="ArgumentException">규칙이 서로 맞지 않음(예: 생성 레벨이 판 MaxLevel 초과). 이때 기존 Logic·블록 뷰는 그대로 남는다</exception>
         private void BuildLogic(BoardRules board, SpawnRules spawn)
         {
+            // 새 Logic을 지역 변수로 먼저 다 만든 뒤 교체한다: 생성 중 예외가 나도 기존 Logic이 null로 남아 매 프레임 NRE가 나지 않게.
+            var grid = new MergeGrid(board, _merge);
+            var spawner = new TileSpawner(grid, spawn, _rng);
+            var ammo = new AmmoProvider(grid, _rng, ammoRule);
+            ComboTracker combo;
+            try
+            {
+                combo = new ComboTracker(grid, comboWindow);
+            }
+            catch
+            {
+                ammo.Dispose();
+                throw;
+            }
+
             DetachLogic();
 
-            _grid = new MergeGrid(board, _merge);
-            _spawner = new TileSpawner(_grid, spawn, _rng);
-            _ammo = new AmmoProvider(_grid, _rng, ammoRule);
-            _combo = new ComboTracker(_grid, comboWindow);
+            _grid = grid;
+            _spawner = spawner;
+            _ammo = ammo;
+            _combo = combo;
             _refillCount = spawn.EmptyRefillCount;
 
             int cellCount = _grid.Width * _grid.Height;
@@ -354,7 +369,8 @@ namespace Game.Craft
                 return;
 
             FinishSlide();
-            ApplyUpgrades();
+            if (!ApplyUpgrades())
+                return;
             _grid.Clear();
             _spawner.Reset();
             _combo.Reset();
@@ -366,21 +382,33 @@ namespace Game.Craft
         /// <summary>
         /// 라운드 시작 때 상점 레벨을 읽어 그리드 크기(기본 + 레벨)·빈 그리드 리필 개수(기본 + 레벨)가 바뀌었으면 Logic과 판 그림을 다시 만든다.
         /// upgrades가 비어 있으면 레벨 0. 상점은 라운드 밖에서만 바뀌므로 라운드 중에는 다시 읽지 않는다.
+        /// 레벨로 만든 규칙이 잘못되면 로그를 남기고 꺼진다(Awake의 설정 오류와 같은 처리, 기존 Logic은 그대로).
         /// </summary>
-        private void ApplyUpgrades()
+        /// <returns>라운드를 이어 시작해도 되면 true, 실패해 꺼졌으면 false</returns>
+        private bool ApplyUpgrades()
         {
             IUpgradeQuery query = upgrades.Value;
             int gridLevel = query != null ? query.GetLevel(UpgradeId.GridSize) : 0;
             int refillLevel = query != null ? query.GetLevel(UpgradeId.RefillCount) : 0;
 
-            BoardRules board = CraftUpgradeRules.BoardAt(_baseBoard, gridLevel);
-            int refill = CraftUpgradeRules.RefillAt(_baseSpawn.EmptyRefillCount, refillLevel);
-            if (board.Width == _grid.Width && board.Height == _grid.Height && refill == _refillCount)
-                return;
+            try
+            {
+                BoardRules board = CraftUpgradeRules.BoardAt(_baseBoard, gridLevel);
+                int refill = CraftUpgradeRules.RefillAt(_baseSpawn.EmptyRefillCount, refillLevel);
+                if (board.Width == _grid.Width && board.Height == _grid.Height && refill == _refillCount)
+                    return true;
 
-            SpawnRules spawn = _baseSpawn.Clone();
-            spawn.EmptyRefillCount = refill;
-            BuildLogic(board, spawn);
+                SpawnRules spawn = _baseSpawn.Clone();
+                spawn.EmptyRefillCount = refill;
+                BuildLogic(board, spawn);
+                return true;
+            }
+            catch (ArgumentException e)
+            {
+                Debug.LogException(e, this);
+                enabled = false;
+                return false;
+            }
         }
 
         private void OnStateChanged(GameState from, GameState to) => SetPlaying(to == GameState.Playing);
