@@ -6,6 +6,36 @@ namespace Game.Tests.CombatTests
 {
     public class WaitingSlotsTests
     {
+        [TestCase(1, 0, 1, 1)]
+        [TestCase(1, 1, 1, 2)]
+        [TestCase(1, 3, 1, 4)]
+        [TestCase(2, 3, 2, 8)]
+        [TestCase(1, 3, 0, 1)]
+        public void CapacityAt_BasePlusLevelTimesPerLevel(int baseCapacity, int level, int perLevel, int expected)
+        {
+            Assert.That(WaitingSlots.CapacityAt(baseCapacity, level, perLevel), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void CapacityAt_UnlimitedBase_StaysUnlimited()
+        {
+            Assert.That(WaitingSlots.CapacityAt(0, 3, 1), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void CapacityAt_Overflow_SaturatesToIntMaxValue()
+        {
+            Assert.That(WaitingSlots.CapacityAt(int.MaxValue - 1, 2, 1), Is.EqualTo(int.MaxValue));
+        }
+
+        [TestCase(-1, 0, 1)]
+        [TestCase(1, -1, 1)]
+        [TestCase(1, 1, -1)]
+        public void CapacityAt_Negative_ThrowsArgumentOutOfRange(int baseCapacity, int level, int perLevel)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => WaitingSlots.CapacityAt(baseCapacity, level, perLevel));
+        }
+
         [TestCase(-0.01f)]
         [TestCase(-1000f)]
         public void VisibleCount_NegativeHeight_ReturnsZero(float availableHeight)
