@@ -20,7 +20,7 @@ MonoBehaviour:
   missileSpeedRatioPerSec: 1.5
   missileTurnDegPerSec: 720
   arriveDistance: 0.3
-  baseDamage: 1
+  baseDamage: 2
   baseDamagePerUpgradeLevel: 1
   multiplierByLevel: 01000000020000000400000008000000100000002000000040000000
   carryOverByDefault: 1
