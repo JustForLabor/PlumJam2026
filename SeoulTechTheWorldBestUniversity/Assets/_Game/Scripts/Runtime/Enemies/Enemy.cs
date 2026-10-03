@@ -22,6 +22,8 @@ namespace Game.Enemies
         public Vector3 Position => transform.position;
         public int Hp { get; private set; }
         public bool IsAlive { get; private set; }
+        // Life number: bumped on every Init and never reset on pool release, so a reused actor never repeats it.
+        public int SpawnId { get; private set; }
         public IEnemySpawner Spawner { get; internal set; }
         public event Action<Enemy> Ended;
         internal bool IsTargetable => IsAlive && field != null && field.BattlefieldWorld.Contains((Vector2)Position);
@@ -46,7 +48,7 @@ namespace Game.Enemies
             speed = data.SpeedRatioPerSec * speedScale;
             if (float.IsInfinity(speed)) throw new ArgumentOutOfRangeException(nameof(speedScale));
             MaxHp = (int)Math.Max(1d, Math.Min(int.MaxValue, Math.Round((double)data.Hp * hpScale, MidpointRounding.ToEven)));
-            Hp = MaxHp; IsAlive = true; transform.position = position;
+            Hp = MaxHp; SpawnId++; IsAlive = true; transform.position = position;
             SetContactRule(null); Show(true); UpdateLabel();
             NotifySpawned();
         }
