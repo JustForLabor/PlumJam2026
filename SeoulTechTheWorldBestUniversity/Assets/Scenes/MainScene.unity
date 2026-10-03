@@ -168,6 +168,12 @@ MonoBehaviour:
   hitPrefab: {fileID: 7389769787609881087, guid: 0bdbbbb1e5fc6e142ac22c307b3d27f2, type: 3}
   deathPrefab: {fileID: 5927073223103803450, guid: 9dd242663b336ef418186d593317329b, type: 3}
   bossDeathPrefab: {fileID: 7678136263780308480, guid: 9d9c89360eb775d4db206ebef6e526b3, type: 3}
+  muzzlePrefab: {fileID: 8582157294876623001, guid: 1d75621c43deb9c4d82fffb1e2fc8760, type: 3}
+  discardPrefab: {fileID: 4607747065979546702, guid: 68341d9572ade4d43828c91397972c0a, type: 3}
+  playfield:
+    target: {fileID: 692689132}
+  fire: {fileID: 484181235}
+  muzzleOffset: {x: 0, y: 0.5}
   poolRoot: {fileID: 1705742398}
   hitPrewarm: 16
   hitMaxActive: 32
@@ -175,6 +181,10 @@ MonoBehaviour:
   deathMaxActive: 16
   bossDeathPrewarm: 1
   bossDeathMaxActive: 2
+  muzzlePrewarm: 4
+  muzzleMaxActive: 8
+  discardPrewarm: 2
+  discardMaxActive: 4
 --- !u!114 &484181235
 MonoBehaviour:
   m_ObjectHideFlags: 0
