@@ -123,12 +123,15 @@ namespace Game.Core
         }
 
         /// <summary>
-        /// 히트스톱 요청(초). Playing일 때만 적용하고 그 외 상태·0 이하는 무시한다.
-        /// 겹치면 긴 쪽을 유지하고 maxHitStopSeconds를 넘지 않는다. 상태가 바뀌면 즉시 취소된다.
+        /// 히트스톱 요청(초). 인자 검사는 상태와 관계없이 먼저 한다: 음수·NaN·무한대는 호출한 쪽 버그라 예외.
+        /// 그다음 Playing이 아니면 무시한다(상태에 따른 정상 흐름). 0은 '히트스톱 끔' 설정값이라 무시한다.
+        /// 양수는 겹치면 긴 쪽을 유지하고 maxHitStopSeconds를 넘지 않는다. 상태가 바뀌면 즉시 취소된다.
         /// Time.timeScale은 GameManager만 바꾸므로 다른 모듈은 이 메서드만 호출한다.
         /// </summary>
+        /// <exception cref="System.ArgumentOutOfRangeException">seconds가 음수·NaN·무한대(상태와 관계없이)</exception>
         public void RequestHitStop(float seconds)
         {
+            HitStopTimer.ValidateRequest(seconds);
             if (hitStop == null || State != GameState.Playing) return;
             if (hitStop.Request(seconds))
                 Time.timeScale = hitStopTimeScale;

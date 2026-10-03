@@ -16,15 +16,61 @@ namespace Game.Tests.CoreTests
             Assert.That(timer.Remaining, Is.EqualTo(0.1f));
         }
 
-        [TestCase(0f)]
-        [TestCase(-1f)]
-        [TestCase(float.NaN)]
-        public void Request_ZeroNegativeOrNaN_IgnoredAndReturnsFalse(float seconds)
+        [Test]
+        public void Request_Zero_IgnoredAndReturnsFalse()
         {
             var timer = new HitStopTimer(0.3f);
 
-            Assert.That(timer.Request(seconds), Is.False);
+            Assert.That(timer.Request(0f), Is.False);
             Assert.That(timer.IsActive, Is.False);
+        }
+
+        [Test]
+        public void Request_ZeroWhileActive_KeepsRemaining()
+        {
+            var timer = new HitStopTimer(0.3f);
+            timer.Request(0.2f);
+
+            Assert.That(timer.Request(0f), Is.False);
+            Assert.That(timer.Remaining, Is.EqualTo(0.2f));
+        }
+
+        [TestCase(-0.1f)]
+        [TestCase(-1f)]
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        [TestCase(float.NegativeInfinity)]
+        public void Request_NegativeNaNOrInfinity_ThrowsArgumentOutOfRange(float seconds)
+        {
+            var timer = new HitStopTimer(0.3f);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => timer.Request(seconds));
+            Assert.That(timer.IsActive, Is.False);
+        }
+
+        [Test]
+        public void Request_InvalidWhileActive_ThrowsAndKeepsRemaining()
+        {
+            var timer = new HitStopTimer(0.3f);
+            timer.Request(0.2f);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => timer.Request(float.PositiveInfinity));
+            Assert.That(timer.Remaining, Is.EqualTo(0.2f));
+        }
+
+        [TestCase(0f)]
+        [TestCase(0.1f)]
+        public void ValidateRequest_ZeroOrPositive_DoesNotThrow(float seconds)
+        {
+            Assert.DoesNotThrow(() => HitStopTimer.ValidateRequest(seconds));
+        }
+
+        [TestCase(-0.1f)]
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        public void ValidateRequest_NegativeNaNOrInfinity_ThrowsArgumentOutOfRange(float seconds)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => HitStopTimer.ValidateRequest(seconds));
         }
 
         [Test]
