@@ -63,6 +63,9 @@ namespace Game.Enemies
                 throw new ArgumentOutOfRangeException(nameof(spawnOffsetRatio), "출발 높이 비율은 유한한 0 이상의 값이어야 합니다.");
             schedule = waveData.CreateSchedule(seed == 0 ? new System.Random() : new System.Random(seed)); // Validate 포함
             contact = contactRule != null ? contactRule.Create() : new PointContactRule(); configured = true;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            gameObject.AddComponent<DevWaveJump>().spawner = this; // 메뉴의 시작 웨이브 버튼(개발 전용). 씬에 저장하지 않으려고 실행 중에 붙인다.
+#endif
         }
         private void OnEnable()
         {
