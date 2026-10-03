@@ -18,7 +18,7 @@ namespace Game.Core
         public static event Action<int, int> Fired;
         public static void RaiseFired(int power, int level) => Invoke(Fired, power, level);
 
-        /// <summary>대기열이 가득 차 위력이 작은 미사일이 사라짐(블록은 이미 소모됨). 작은 소멸 효과는 Feedback(B)이 구독.</summary>
+        /// <summary>대기열이 가득 차 위력이 작은 미사일이 사라짐(블록은 이미 소모됨). 소멸 효과는 CombatVfxDirector(T25)가 구독.</summary>
         public static event Action<int> MissileDiscarded;
         public static void RaiseMissileDiscarded(int power) => Invoke(MissileDiscarded, power);
 
