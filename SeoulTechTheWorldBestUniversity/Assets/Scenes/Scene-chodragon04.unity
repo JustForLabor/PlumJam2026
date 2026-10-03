@@ -676,6 +676,10 @@ PrefabInstance:
       propertyPath: powerFormula.target
       value: 
       objectReference: {fileID: 1706566329}
+    - target: {fileID: 2713568462366114686, guid: c74197dfe439dc44fa2271580463b641, type: 3}
+      propertyPath: worldCamera
+      value: 
+      objectReference: {fileID: 4238772436357408390}
     - target: {fileID: 3884996319250073830, guid: c74197dfe439dc44fa2271580463b641, type: 3}
       propertyPath: m_Name
       value: CraftGrid
@@ -982,6 +986,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 27ffc48c7cc931b439a09388554be21c, type: 3}
+--- !u!20 &4238772436357408390 stripped
+Camera:
+  m_CorrespondingSourceObject: {fileID: 2250723588918977820, guid: 27ffc48c7cc931b439a09388554be21c, type: 3}
+  m_PrefabInstance: {fileID: 4238772436357408389}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

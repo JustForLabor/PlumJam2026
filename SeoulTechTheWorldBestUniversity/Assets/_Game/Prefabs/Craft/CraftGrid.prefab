@@ -707,6 +707,7 @@ GameObject:
   - component: {fileID: 8672904417801770515}
   - component: {fileID: 1642847884007617973}
   - component: {fileID: 6396402092526067157}
+  - component: {fileID: 2713568462366114686}
   m_Layer: 0
   m_Name: CraftGrid
   m_TagString: Untagged
@@ -749,6 +750,7 @@ MonoBehaviour:
     target: {fileID: 0}
   tilePrefab: {fileID: 6379142216419875324, guid: abea4148880d0834b9c95238b1101ea8, type: 3}
   tilesRoot: {fileID: 4616637528337092034}
+  swipeInput: {fileID: 2713568462366114686}
   ammoRule: 0
   comboWindow: 2
   seed: 0
@@ -773,6 +775,23 @@ MonoBehaviour:
   fit: 2
   bleed: 0
   nativeSize: {x: 4.2, y: 4.2}
+--- !u!114 &2713568462366114686
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3884996319250073830}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9cfe0ebb657c4e938e59f2d6d94ea1b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  area:
+    target: {fileID: 1642847884007617973}
+  worldCamera: {fileID: 0}
+  minDistanceCells: 0.4
+  dominanceRatio: 1.5
 --- !u!1 &4008646858522846024
 GameObject:
   m_ObjectHideFlags: 0

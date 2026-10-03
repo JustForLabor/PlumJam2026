@@ -9,9 +9,10 @@ namespace Game.Craft
     /// Craft 그리드 화면. Logic(MergeGrid·TileSpawner·AmmoProvider·ComboTracker)을 소유·조립하고,
     /// Logic 이벤트를 EventManager Craft 이벤트로 바꿔 발행하며(발행은 이 컴포넌트만), 타일 뷰와 연출을 맡는다.
     /// A의 Combat에 노출하는 접점은 IAmmoSource 하나. Logic 객체는 Awake에서 만들어지므로 A는 Start 이후에만 호출한다.
+    /// 스와이프: 같은 프리팹의 SwipeInput(T04)에 ISwipeArea(판 영역·칸 크기)를 주고, Swiped를 구독하며, Playing일 때만 Locked를 푼다(초기 잠금).
     /// 로컬 좌표: 셀 1유닛, 판 중심 = 이 오브젝트 원점. 영역 맞춤 스케일은 같은 오브젝트의 WorldRegionAnchor(Grid, Contain)가 처리.
     /// </summary>
-    public sealed class CraftGridView : MonoBehaviour, IAmmoSource
+    public sealed class CraftGridView : MonoBehaviour, IAmmoSource, ISwipeArea
     {
         [Header("설정 SO")]
         [SerializeField] private BoardRulesAsset boardRules;
@@ -24,6 +25,8 @@ namespace Game.Craft
         [SerializeField] private TileView tilePrefab;
         [Tooltip("타일 부모(ShakeRoot 아래 Tiles)")]
         [SerializeField] private Transform tilesRoot;
+        [Tooltip("같은 프리팹의 SwipeInput(T04). Swiped를 구독하고 Locked를 관리한다")]
+        [SerializeField] private SwipeInput swipeInput;
 
         [Header("튜닝 (SO 아님)")]
         [SerializeField] private AmmoConsumeRule ammoRule = AmmoConsumeRule.Highest;
@@ -67,7 +70,7 @@ namespace Game.Craft
         /// <summary>슬라이드 연출 중인지.</summary>
         public bool IsAnimating => _slideRemaining > 0f;
 
-        /// <summary>앵커 스케일을 반영한 월드 셀 크기(로컬 셀 = 1유닛).</summary>
+        /// <summary>앵커 스케일을 반영한 월드 셀 크기(로컬 셀 = 1유닛). ISwipeArea: SwipeInput의 최소 거리 기준.</summary>
         public float CellWorldSize => transform.lossyScale.x;
 
         // ── 초기화 ────────────────────────────────────────────
@@ -127,6 +130,9 @@ namespace Game.Craft
             _spawner.Spawned += OnTileSpawned;
             _ammo.LoadedLevelChanged += OnLoadedLevelChanged;
             _combo.ComboChanged += OnComboChanged;
+
+            // 초기 잠금: Playing이 확인될 때까지 스와이프를 받지 않는다.
+            swipeInput.Locked = true;
         }
 
         private bool ValidateReferences()
@@ -137,6 +143,7 @@ namespace Game.Craft
             if (mergeRule == null) { Debug.LogError("[Craft] CraftGridView: mergeRule이 비어 있습니다.", this); ok = false; }
             if (tilePrefab == null) { Debug.LogError("[Craft] CraftGridView: tilePrefab이 비어 있습니다.", this); ok = false; }
             if (tilesRoot == null) { Debug.LogError("[Craft] CraftGridView: tilesRoot가 비어 있습니다.", this); ok = false; }
+            if (swipeInput == null) { Debug.LogError("[Craft] CraftGridView: swipeInput이 비어 있습니다.", this); ok = false; }
 
             _formula = powerFormula.Value;
             if (_formula == null) { Debug.LogError("[Craft] CraftGridView: powerFormula(IPowerFormula)가 비어 있습니다.", this); ok = false; }
@@ -151,11 +158,12 @@ namespace Game.Craft
             EventManager.RoundStarted += OnRoundStarted;
             EventManager.StateChanged += OnStateChanged;
             EventManager.EnemyKilled += OnEnemyKilled;
+            swipeInput.Swiped += HandleSwipe;
 
             // 게임 도중 다시 켜지면 꺼져 있던 동안의 StateChanged를 못 받았으므로 현재 상태를 한 번 읽는다(10/3 결정, Combat과 같은 방식).
             // 씬 시작 때는 GameManager가 아직 Boot라 false이고 이후 StateChanged로 갱신된다. 개인 씬(standalonePlay)은 Start 이후 Playing 취급.
             GameManager manager = GameManager.Instance;
-            _playing = standalonePlay ? _standaloneStarted : manager != null && manager.State == GameState.Playing;
+            SetPlaying(standalonePlay ? _standaloneStarted : manager != null && manager.State == GameState.Playing);
         }
 
         private void OnDisable()
@@ -163,7 +171,10 @@ namespace Game.Craft
             EventManager.RoundStarted -= OnRoundStarted;
             EventManager.StateChanged -= OnStateChanged;
             EventManager.EnemyKilled -= OnEnemyKilled;
-            _playing = false;
+            // 씬 종료 때는 SwipeInput이 먼저 파괴됐을 수 있다.
+            if (swipeInput != null)
+                swipeInput.Swiped -= HandleSwipe;
+            SetPlaying(false);
         }
 
         private void Start()
@@ -171,8 +182,16 @@ namespace Game.Craft
             if (!standalonePlay || _grid == null)
                 return;
             _standaloneStarted = true;
-            _playing = true;
+            SetPlaying(true);
             OnRoundStarted();
+        }
+
+        /// <summary>Playing 여부를 바꾸고 스와이프 잠금을 맞춘다(Playing일 때만 입력).</summary>
+        private void SetPlaying(bool playing)
+        {
+            _playing = playing;
+            if (swipeInput != null)
+                swipeInput.Locked = !playing;
         }
 
         private void OnDestroy()
@@ -203,7 +222,7 @@ namespace Game.Craft
             return true;
         }
 
-        /// <summary>판 영역 안인지(SwipeInput용). 경계 포함.</summary>
+        /// <summary>ISwipeArea: 월드 좌표가 판 영역 안인지(경계 포함). 초기화 전에는 false.</summary>
         public bool ContainsWorldPoint(Vector2 world)
         {
             if (_grid == null)
@@ -228,7 +247,7 @@ namespace Game.Craft
             EventManager.RaiseLoadedLevelChanged(_ammo.LoadedLevel);
         }
 
-        private void OnStateChanged(GameState from, GameState to) => _playing = to == GameState.Playing;
+        private void OnStateChanged(GameState from, GameState to) => SetPlaying(to == GameState.Playing);
 
         private void OnEnemyKilled(Vector3 position, int reward, bool isBoss) => _spawner?.OnEnemyKilled();
 
@@ -251,8 +270,7 @@ namespace Game.Craft
         // ── 이동 ──────────────────────────────────────────────
 
         /// <summary>
-        /// 스와이프 1회 처리. Playing이 아니면 무시. 연출 중이면 진행 중 연출을 즉시 끝내고 바로 처리(10/3 결정).
-        /// SwipeInput(T04)의 Swiped에 연결할 예정.
+        /// 스와이프 1회 처리(SwipeInput.Swiped 구독). Playing이 아니면 무시. 연출 중이면 진행 중 연출을 즉시 끝내고 바로 처리(10/3 결정).
         /// </summary>
         private void HandleSwipe(Direction dir)
         {
