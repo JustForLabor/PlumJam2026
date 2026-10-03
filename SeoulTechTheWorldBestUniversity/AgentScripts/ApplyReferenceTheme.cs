@@ -29,6 +29,7 @@ public static class ApplyReferenceTheme
             label.font = theme.DisplayFont; label.fontSharedMaterial = theme.DisplayFont.material;
             var child = root.transform.Find("LoadedOutline");
             if (child != null) UnityEngine.Object.DestroyImmediate(child.gameObject);
+            ConfigureLoadedMarker(root);
         });
         Edit("Assets/_Game/Prefabs/Craft/CraftGrid.prefab", root =>
         {
@@ -102,4 +103,29 @@ public static class ApplyReferenceTheme
         finally { PrefabUtility.UnloadPrefabContents(root); }
     }
     public static string Refresh() { AssetDatabase.Refresh(); return "AssetDatabase refreshed"; }
+    // Tile만 수정하는 PR 피드백 적용 경로. UIRoot와 상점 UI를 다시 작성하지 않는다.
+    public static object LoadedMarker()
+    {
+        if (EditorApplication.isPlaying) throw new InvalidOperationException("Play를 종료한 뒤 장전 표식을 작성하세요.");
+        Edit("Assets/_Game/Prefabs/Craft/Tile.prefab", ConfigureLoadedMarker);
+        return new { success = true, changedPrefabs = 1 };
+    }
+    private static void ConfigureLoadedMarker(GameObject root)
+    {
+        var child = root.transform.Find("LoadedMarker");
+        if (child == null) { child = new GameObject("LoadedMarker").transform; child.SetParent(root.transform, false); }
+        child.localPosition = new Vector3(0, -.34f, 0);
+        child.localScale = Vector3.one;
+        var marker = child.GetComponent<SpriteRenderer>();
+        if (marker == null) marker = child.gameObject.AddComponent<SpriteRenderer>();
+        var body = root.GetComponent<SpriteRenderer>();
+        marker.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd");
+        marker.sharedMaterial = body.sharedMaterial;
+        marker.drawMode = SpriteDrawMode.Sliced; marker.size = new Vector2(.24f, .035f);
+        marker.sortingLayerID = body.sortingLayerID; marker.sortingOrder = body.sortingOrder + 2;
+        marker.color = Color.white; marker.enabled = false;
+        var binding = new SerializedObject(root.GetComponent<TileView>());
+        binding.FindProperty("loadedMarker").objectReferenceValue = marker;
+        binding.ApplyModifiedPropertiesWithoutUndo();
+    }
 }

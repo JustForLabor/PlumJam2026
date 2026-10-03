@@ -31,19 +31,22 @@ public static class VerifyReferenceTheme
             var view = go.GetComponent<TileView>(); var body = go.GetComponent<SpriteRenderer>();
             var text = go.GetComponentInChildren<TMP_Text>();
             Check(go.transform.Find("LoadedOutline") == null, "loaded border removed");
+            var marker = go.transform.Find("LoadedMarker").GetComponent<SpriteRenderer>();
             var formula = new Formula(); view.Bind(formula);
             view.SetTile(new TileData(2)); Check(text.text == "2" && body.color == Expected(2), "level 2 number + color");
             view.SetTile(new TileData(3)); Check(text.text == "4" && body.color == Expected(4), "merge changes number + color");
-            view.SetLoaded(true); Check(body.color == Expected(4), "loaded tile preserves value color");
+            view.SetLoaded(true); Check(body.color == Expected(4) && marker.enabled, "loaded tile preserves value color and shows marker");
             formula.SetBase(2); Check(text.text == "8" && body.color == Expected(8), "formula change updates loaded tile");
             Check(text.color.r < .1f, "bright tile uses dark digits");
+            Check(marker.enabled && marker.color == text.color, "bright loaded tile uses contrasting marker");
             formula.SetBase(3); Check(text.text == "12" && body.color == Expected(12), "non power-of-two upgrade color");
             go.SetActive(false); formula.SetBase(4); go.SetActive(true);
-            Check(text.text == "16" && body.color == Expected(16), "reenable refreshes cached number + color");
-            view.SetLoaded(false); Check(body.color == Expected(16), "unload preserves value color");
+            Check(text.text == "16" && body.color == Expected(16) && marker.enabled, "reenable refreshes number, color and loaded marker");
+            view.SetLoaded(false); Check(body.color == Expected(16) && !marker.enabled, "unload hides marker and preserves value color");
             view.Bind(new Formula()); Check(text.text == "4" && body.color == Expected(4), "rebind refreshes visible tile");
             formula.SetBase(5); Check(text.text == "4" && body.color == Expected(4), "old formula unsubscribed");
-            return new { success = true, checks = 10 };
+            view.SetLoaded(true); view.SetTile(default); Check(!marker.enabled && text.text == string.Empty, "empty tile hides marker and number");
+            return new { success = true, checks = 13 };
         }
         finally { UnityEngine.Object.DestroyImmediate(go); }
     }
@@ -65,6 +68,7 @@ public static class VerifyReferenceTheme
             int value = formula.PowerOf(view.Tile.Level);
             Check(view.GetComponent<SpriteRenderer>().color == Expected(value), "actual grid color " + value);
             Check(view.GetComponentInChildren<TMP_Text>().text == NumberFormat.Compact(value), "actual grid number");
+            Check(view.transform.Find("LoadedMarker").GetComponent<SpriteRenderer>().enabled == view.IsLoaded, "only loaded grid tile has a marker");
         }
         return new { success = true, activeTiles = views.Length, width = Screen.width, height = Screen.height };
     }
