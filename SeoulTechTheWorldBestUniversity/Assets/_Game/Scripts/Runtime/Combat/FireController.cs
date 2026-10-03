@@ -75,8 +75,17 @@ namespace Game.Combat
                 ? field.TurretPosition + (Vector3)config.WaitingOffset
                 : transform.position;
 
-        /// <summary>(T12 Missile용) 이월 강화를 샀는지. RoundStarted 때 읽어 둔다(상점은 라운드 밖에서만 바뀐다고 가정).</summary>
+        /// <summary>(Missile용) 이월 강화를 샀는지. RoundStarted 때 읽어 둔다(상점은 라운드 밖에서만 바뀐다고 가정).</summary>
         internal bool CarryOverEnabled { get; private set; }
+
+        /// <summary>(Missile용) 미사일 속도·선회·도착 거리.</summary>
+        internal CombatConfig Config => config;
+
+        /// <summary>(Missile용) 목표 재지정. 화면(전장) 안에 들어온 적만 고르는 것은 구현(C)이 보장한다.</summary>
+        internal ITargetProvider Targets => targetProvider;
+
+        /// <summary>(Missile용) 전장 높이(미사일 속도 기준). 값은 매 프레임 읽는다.</summary>
+        internal IPlayfield Field => field;
 
         /// <summary>대기 미사일 위력. index 0 = 맨 앞(다음 출격, 포대 위 슬롯 0). 포대의 슬롯 숫자 표시용.</summary>
         /// <exception cref="ArgumentOutOfRangeException">index가 0 미만이거나 WaitingMissiles 이상</exception>
@@ -212,6 +221,23 @@ namespace Game.Combat
             EventManager.RaiseFireTimerReset(timer.Interval);
             NotifyQueueIfChanged();
             NotifyFireNowIfChanged();
+        }
+
+        /// <summary>
+        /// (Missile용) 목표를 잃고 대기 위치로 돌아온 미사일을 대기열 뒤에 다시 넣는다.
+        /// 대기 자리가 차 있으면(IsFull) 넣지 않고 소멸 → MissileDiscarded(power)(10/3 결정).
+        /// 들어가면 MissileQueueChanged(바뀐 때만)로 포대 슬롯·HUD가 다시 그린다.
+        /// </summary>
+        internal void Requeue(int power)
+        {
+            if (queue == null) return;
+            if (queue.IsFull)
+            {
+                EventManager.RaiseMissileDiscarded(power);
+                return;
+            }
+            queue.TryEnqueue(power, out _);
+            NotifyQueueIfChanged();
         }
 
         private void NotifyQueueIfChanged()
