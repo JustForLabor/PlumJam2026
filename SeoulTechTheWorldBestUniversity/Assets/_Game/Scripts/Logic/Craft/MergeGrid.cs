@@ -61,6 +61,12 @@ namespace Game.Craft
         /// <summary>마지막 TryMove의 이동 기록. 움직이지 않았으면 빈 목록.</summary>
         public IReadOnlyList<TileMove> LastMoves => _lastMoves;
 
+        /// <summary>
+        /// 성공한 TryMove 횟수(Clear와 관계없이 계속 늘어남). Merged·Changed 발행 전에 늘어난다.
+        /// LastMoves는 TryPlace·TryTake 뒤에도 지난 이동 기록이 남으므로, 새 이동의 기록인지는 이 값이 바뀌었는지로 구분한다.
+        /// </summary>
+        public int MoveCount { get; private set; }
+
         /// <exception cref="ArgumentOutOfRangeException">범위 밖</exception>
         public TileData GetTile(Cell cell)
         {
@@ -134,6 +140,7 @@ namespace Game.Craft
             if (!moved)
                 return false;
 
+            MoveCount++;
             _emptyCellsDirty = true;
             if (merges != null)
             {

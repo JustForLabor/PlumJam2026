@@ -11,6 +11,7 @@ namespace Game.Craft
     /// A의 Combat에 노출하는 접점은 IAmmoSource 하나. Logic 객체는 Awake에서 만들어지므로 A는 Start 이후에만 호출한다.
     /// 스와이프: 같은 프리팹의 SwipeInput(T04)에 ISwipeArea(판 영역·칸 크기)를 주고, Swiped를 구독하며, Playing일 때만 Locked를 푼다(초기 잠금).
     /// 로컬 좌표: 셀 1유닛, 판 중심 = 이 오브젝트 원점. 영역 맞춤 스케일은 같은 오브젝트의 WorldRegionAnchor(Grid, Contain)가 처리.
+    /// 머지 손맛(T23): 병합 팝·숫자 펀치는 슬라이드가 끝난 뒤, 장전 강조는 AmmoProvider.TryGetLoadedCell 칸(= 다음에 실제로 발사될 블록) 하나.
     /// </summary>
     public sealed class CraftGridView : MonoBehaviour, IAmmoSource, ISwipeArea
     {
@@ -36,7 +37,7 @@ namespace Game.Craft
         [SerializeField] private int seed;
         [Tooltip("슬라이드 시간(초)")]
         [Min(0f)] [SerializeField] private float moveDuration = 0.12f;
-        [Tooltip("생성·병합 팝 시간(초)")]
+        [Tooltip("생성·병합 팝(병합은 숫자 펀치 포함) 시간(초). 슬라이드가 끝난 뒤 재생")]
         [Min(0f)] [SerializeField] private float popDuration = 0.1f;
 
         [Header("개인 씬 전용")]
@@ -349,6 +350,8 @@ namespace Game.Craft
             _views = next;
             _slideRemaining = moveDuration;
             _syncPending = true;
+            // 슬라이드 시작부터 실제 장전 블록(이동 뒤 칸 기준)을 강조한다. 이번 이동으로 생긴 블록이면 뷰가 생기는 슬라이드 끝에 켜진다.
+            RefreshLoadedHighlight();
             if (moveDuration <= 0f)
                 FinishSlide();
         }
@@ -410,7 +413,7 @@ namespace Game.Craft
 
         private void OnComboChanged(int combo) => EventManager.RaiseComboChanged(combo);
 
-        /// <summary>그리드 상태를 기준으로 뷰를 맞춘다. 새 블록은 생성 연출, 병합 결과는 팝.</summary>
+        /// <summary>그리드 상태를 기준으로 뷰를 맞춘다. 새 블록은 생성 연출, 병합 결과는 팝(+숫자 펀치), 마지막에 장전 강조.</summary>
         private void SyncViews()
         {
             _syncPending = false;
@@ -446,6 +449,25 @@ namespace Game.Craft
                 _spawnedCells[i] = false;
                 _mergedCells[i] = false;
             }
+
+            RefreshLoadedHighlight();
+        }
+
+        /// <summary>
+        /// 장전 강조: AmmoProvider가 다음 TryConsume에서 꺼낼 칸(동률이면 AmmoProvider가 미리 고른 칸)의 뷰 하나만 켠다.
+        /// 빈 그리드거나 그 칸에 아직 뷰가 없으면(이번 이동으로 생긴 블록, 슬라이드 끝에 생김) 하나도 켜지 않는다.
+        /// 보이는 뷰(_views·슬라이드 뒤 사라질 병합 블록)를 모두 다시 정하므로 강조는 항상 0~1개.
+        /// </summary>
+        private void RefreshLoadedHighlight()
+        {
+            int loaded = _ammo.TryGetLoadedCell(out Cell cell) ? IndexOf(cell) : -1;
+            for (int i = 0; i < _views.Length; i++)
+            {
+                if (_views[i] != null)
+                    _views[i].SetLoaded(i == loaded);
+            }
+            for (int i = 0; i < _releaseAfterSlide.Count; i++)
+                _releaseAfterSlide[i].SetLoaded(false);
         }
 
         // ── 타일 풀 ───────────────────────────────────────────
@@ -479,8 +501,10 @@ namespace Game.Craft
             return view;
         }
 
+        /// <summary>풀로 돌려준다. 비활성(OnDisable)에서 크기 연출이 원래대로 돌아가고, 장전 강조는 여기서 끈다(다시 꺼낼 때 남지 않게).</summary>
         private void Release(TileView view)
         {
+            view.SetLoaded(false);
             view.gameObject.SetActive(false);
             _pool.Push(view);
         }
