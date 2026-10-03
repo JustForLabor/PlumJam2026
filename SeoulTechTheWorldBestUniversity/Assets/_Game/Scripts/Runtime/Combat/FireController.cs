@@ -311,9 +311,16 @@ namespace Game.Combat
         /// 대기 자리가 차 있으면(IsFull) 넣지 않고 소멸 → MissileDiscarded(power)(10/3 결정).
         /// 들어가면 MissileQueueChanged(바뀐 때만)로 포대 슬롯·HUD가 다시 그린다.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">power가 1 미만(대기 자리가 차 있어도 먼저 검사)</exception>
+        /// <exception cref="InvalidOperationException">FireController가 초기화되지 않음(미사일은 초기화된 FireController만 출격시킨다)</exception>
         internal void Requeue(int power)
         {
-            if (queue == null) return;
+            if (power < 1)
+                throw new ArgumentOutOfRangeException(nameof(power), power,
+                    "[Combat] Requeue의 power는 1 이상이어야 합니다. 돌아온 Missile의 Power(출격·이월 뒤 1 이상)를 넘기는지 확인하세요.");
+            if (queue == null)
+                throw new InvalidOperationException(
+                    "[Combat] FireController가 초기화되지 않았는데 Requeue가 불렸습니다. Awake 검증 오류(인스펙터 연결)를 먼저 확인하세요.");
             if (queue.IsFull)
             {
                 EventManager.RaiseMissileDiscarded(power);
