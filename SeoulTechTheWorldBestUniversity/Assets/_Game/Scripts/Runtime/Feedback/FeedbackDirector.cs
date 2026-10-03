@@ -8,12 +8,18 @@ namespace Game.Feedback
     /// <summary>
     /// 게임 이벤트를 구독만 해서 연출로 바꾼다(발행 없음). T22는 소리 채널: 이벤트 → SfxId → AudioManager.PlaySfx.
     /// T23 머지 채널: 같은 프레임의 Merged를 모아 LateUpdate에서 mergeStagger 간격으로 차례로 낸다(음정 = AudioMath.MergePitch(레벨, 콤보)).
-    /// 셰이크·팝업·히트스톱(T25)은 같은 Director에 이어서 붙인다.
-    /// settings는 Awake에서 Instantiate한 복사본(Settings)을 쓰므로 플레이 중 토글이 에셋을 바꾸지 않는다.
+    /// T25 화면 채널: 카메라 셰이크(trauma)·불발 그리드 흔들림·히트스톱(GameManager.RequestHitStop에 요청만). 팝업은 같은 Director에 이어서 붙인다.
+    /// settings는 Awake에서 Instantiate한 복사본(Settings)을 쓰므로 플레이 중 토글이 에셋을 바꾸지 않는다. CameraShake·GridWiggle도 이 복사본을 Bind한다.
     /// </summary>
     public sealed class FeedbackDirector : MonoBehaviour
     {
         [SerializeField] private FeedbackSettings settings;
+
+        [Header("화면 연출 (선택: 비우면 그 연출만 건너뛰고 Awake에서 경고 1회)")]
+        [Tooltip("Main Camera(CameraRig 자식)의 CameraShake")]
+        [SerializeField] private CameraShake cameraShake;
+        [Tooltip("CraftGrid 프리팹 ShakeRoot의 GridWiggle")]
+        [SerializeField] private GridWiggle gridWiggle;
 
         private FeedbackSettings _settings;
 
@@ -54,7 +60,19 @@ namespace Game.Feedback
                 Destroy(_settings);
                 _settings = null;
                 enabled = false;
+                return;
             }
+
+            // 화면 연출 참조는 선택: 비면 그 연출만 건너뛰고 여기서 한 번 알린다(개인 씬 부분 테스트용).
+            // Bind는 참조만 저장하므로 상대 컴포넌트의 Awake 순서와 무관하다.
+            if (cameraShake != null)
+                cameraShake.Bind(_settings);
+            else
+                Debug.LogWarning("[Feedback] FeedbackDirector: cameraShake가 비어 있어 카메라 셰이크를 건너뜁니다.", this);
+            if (gridWiggle != null)
+                gridWiggle.Bind(_settings);
+            else
+                Debug.LogWarning("[Feedback] FeedbackDirector: gridWiggle이 비어 있어 불발 그리드 흔들림을 건너뜁니다.", this);
         }
 
         private void OnEnable()
@@ -106,7 +124,7 @@ namespace Game.Feedback
                 PlayDueMerges(now);
         }
 
-        // ── 이벤트 → 소리 (Feedback 문서 '이벤트 → 연출 매핑') ─────
+        // ── 이벤트 → 소리·화면 (Feedback 문서 '이벤트 → 연출 매핑') ─────
 
         /// <summary>레벨만 모은다. 콤보는 LateUpdate에서 ComboForBatch로 배정해 Merged·ComboChanged 발행 순서에 의존하지 않는다.</summary>
         /// <exception cref="ArgumentOutOfRangeException">level &lt; 1(발행: CraftGridView). EventManager가 로그로 남긴다</exception>
@@ -133,7 +151,11 @@ namespace Game.Feedback
             Play(SfxId.Fire, 1f, Mathf.Max(_settings.FireMinPitch, pitch));
         }
 
-        private void OnMisfired() => Play(SfxId.Misfire);
+        private void OnMisfired()
+        {
+            Play(SfxId.Misfire);
+            PlayGridWiggle();
+        }
 
         // 처치 타격(hpLeft = 0)은 EnemyKill이 대신 낸다.
         private void OnEnemyHit(Vector3 position, int damage, int hpLeft)
@@ -142,27 +164,51 @@ namespace Game.Feedback
                 Play(SfxId.Hit);
         }
 
-        private void OnEnemyKilled(Vector3 position, int reward, bool isBoss) => Play(isBoss ? SfxId.BossKill : SfxId.EnemyKill);
+        // 일반 처치는 연타라 셰이크를 작게, 히트스톱은 기본 끔(killHitStop 0). reward는 쓰지 않는다.
+        private void OnEnemyKilled(Vector3 position, int reward, bool isBoss)
+        {
+            Play(isBoss ? SfxId.BossKill : SfxId.EnemyKill);
+            AddTrauma(isBoss ? _settings.BossKillTrauma : _settings.KillTrauma);
+            RequestHitStop(isBoss ? _settings.BossKillHitStop : _settings.KillHitStop);
+        }
 
-        private void OnEnemyReachedLine(int damage) => Play(SfxId.LineHit);
+        // 세기는 피해량과 무관하게 고정(10/4).
+        private void OnEnemyReachedLine(int damage)
+        {
+            Play(SfxId.LineHit);
+            AddTrauma(_settings.LineHitTrauma);
+            RequestHitStop(_settings.LineHitStop);
+        }
 
-        // WaveStart는 wave ≥ 2만(10/3 확정). 보스 웨이브는 경고음.
+        // WaveStart는 wave ≥ 2만(10/3 확정). 보스 웨이브는 경고음 + 셰이크.
         private void OnWaveStarted(int wave, bool isBoss)
         {
             if (isBoss)
+            {
                 Play(SfxId.BossWarning);
+                AddTrauma(_settings.BossWarningTrauma);
+            }
             else if (wave >= 2)
                 Play(SfxId.WaveStart);
         }
 
+        // 지난 판의 흔들림이 새 판으로 넘어오지 않게 셰이크·그리드 흔들림을 원위치로.
         private void OnRoundStarted()
         {
             ClearMergeChannel();
+            ClearCameraShake();
+            CancelGridWiggle();
             Play(SfxId.GameStart);
         }
 
+        // 셰이크는 unscaled라 일시정지·메뉴에서 저절로 멈추지 않아 Clear한다(GameOver는 마지막 흔들림이 감쇠하도록 둔다).
+        // 그리드 흔들림은 scaled라 일시정지 동안 멈췄다가 재개 때 이어 가고, 메뉴로 나가면 Cancel해 원위치에 둔다.
         private void OnStateChanged(GameState from, GameState to)
         {
+            if (to == GameState.Paused || to == GameState.Menu)
+                ClearCameraShake();
+            if (to == GameState.Menu)
+                CancelGridWiggle();
             if (to == GameState.GameOver)
                 Play(SfxId.GameOver);
         }
@@ -196,9 +242,12 @@ namespace Game.Feedback
                     continue;
                 }
                 Play(SfxId.Merge, 1f, merge.Pitch);
-                // 큰 병합은 MergeBig을 기본 피치로 겹친다(음계 피치는 Merge에만).
+                // 큰 병합은 MergeBig을 기본 피치로 겹치고(음계 피치는 Merge에만), 소리와 같은 순간에 약한 셰이크를 더한다.
                 if (merge.IsBig)
+                {
                     Play(SfxId.MergeBig);
+                    AddTrauma(_settings.BigMergeTrauma);
+                }
             }
             _pendingMerges.RemoveRange(kept, _pendingMerges.Count - kept);
         }
@@ -212,6 +261,45 @@ namespace Game.Feedback
             _mergeLevels.Clear();
             _pendingMerges.Clear();
             _combo = 0;
+        }
+
+        // ── 화면 채널 (T25) ───────────────────────────────────
+        // 켜기/끄기는 새 연출을 내는 쪽(AddTrauma·Play·RequestHitStop)만 막는다.
+        // Clear·Cancel은 상태 정리라 꺼져 있어도 한다(끄기 전에 시작된 흔들림이 일시정지·새 판으로 넘어가지 않게).
+
+        private void AddTrauma(float trauma)
+        {
+            if (_settings.CameraShakeEnabled && cameraShake != null)
+                cameraShake.AddTrauma(trauma);
+        }
+
+        private void PlayGridWiggle()
+        {
+            if (_settings.GridWiggleEnabled && gridWiggle != null)
+                gridWiggle.Play();
+        }
+
+        // 초 × hitStopScale을 GameManager에 요청만 한다(Time.timeScale은 GameManager만 바꿈).
+        // 0 = 끔이라 거른다(RequestHitStop도 0은 무시). 개인 씬처럼 GameManager가 없으면 건너뛴다.
+        private void RequestHitStop(float seconds)
+        {
+            if (!_settings.HitStopEnabled || seconds <= 0f)
+                return;
+            GameManager gameManager = GameManager.Instance;
+            if (gameManager != null)
+                gameManager.RequestHitStop(seconds * _settings.HitStopScale);
+        }
+
+        private void ClearCameraShake()
+        {
+            if (cameraShake != null)
+                cameraShake.Clear();
+        }
+
+        private void CancelGridWiggle()
+        {
+            if (gridWiggle != null)
+                gridWiggle.Cancel();
         }
 
         private void Play(SfxId id, float volumeScale = 1f, float pitch = 1f)
