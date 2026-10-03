@@ -4,8 +4,8 @@ namespace Game.Core
 {
     /// <summary>
     /// 게임 상태와 Time.timeScale의 유일한 소유자(허용된 싱글톤 2개 중 하나).
-    /// 10/3 골격: Instance·State·LastResult·RequestHitStop만 제공한다.
-    /// 상태 전환(UI 요청·PlayerDefeated·앱 일시정지)과 RoundStats는 T06에서 채운다.
+    /// RoundStats를 생성·소유해 라운드 결과를 집계한다(Seconds는 Playing일 때만 scaled dt로 늘어난다).
+    /// 상태 전환(UI 요청·PlayerDefeated·앱 일시정지)은 T06에서 이어서 채운다.
     /// 그 전까지 State는 Boot에 머물러 RequestHitStop은 호출해도 적용되지 않는다.
     /// </summary>
     [DefaultExecutionOrder(-100)]
@@ -18,6 +18,7 @@ namespace Game.Core
         [SerializeField] private float hitStopTimeScale = 0f;
 
         private HitStopTimer hitStop;
+        private RoundStats roundStats;
 
         /// <summary>씬의 GameManager. 개인 씬처럼 없으면 null이므로 호출하는 쪽이 null을 확인한다.</summary>
         public static GameManager Instance { get; private set; }
@@ -43,6 +44,20 @@ namespace Game.Core
             Application.targetFrameRate = 60;
             Time.timeScale = 1f;
             hitStop = new HitStopTimer(Mathf.Max(0.01f, maxHitStopSeconds));
+            roundStats = new RoundStats();
+        }
+
+        private void OnEnable()
+        {
+            // 중복 인스턴스는 Awake에서 Destroy를 예약해도 프레임 끝까지 살아 있어 OnEnable이 먼저 불린다. 구독하지 않는다.
+            if (Instance != this) return;
+            roundStats.Subscribe();
+        }
+
+        private void OnDisable()
+        {
+            // 해제는 조건 없이 한다(구독하지 않은 이벤트를 빼도 무해). 중복 인스턴스는 roundStats가 없다.
+            roundStats?.Unsubscribe();
         }
 
         private void OnDestroy()
@@ -54,8 +69,9 @@ namespace Game.Core
 
         private void Update()
         {
-            if (hitStop == null || State != GameState.Playing || !hitStop.IsActive) return;
-            if (hitStop.Tick(Time.unscaledDeltaTime))
+            if (State != GameState.Playing) return;
+            roundStats.Tick(Time.deltaTime);
+            if (hitStop.IsActive && hitStop.Tick(Time.unscaledDeltaTime))
                 Time.timeScale = 1f;
         }
 
