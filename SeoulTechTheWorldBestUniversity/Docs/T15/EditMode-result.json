@@ -1,0 +1,131 @@
+{
+  "status": "completed",
+  "duration": 6.43,
+  "summary": {
+    "total": 548,
+    "passed": 548,
+    "failed": 0,
+    "skipped": 0,
+    "inconclusive": 0
+  },
+  "healthTests": [
+    {
+      "FullName": "Game.Enemies.Tests.PlayerHealthTests.Changed_OnDamage_RaisedOnceWithNewValues",
+      "Status": "Passed",
+      "Duration": 0.0009228,
+      "Message": null,
+      "StackTrace": null
+    },
+    {
+      "FullName": "Game.Enemies.Tests.PlayerHealthTests.Constructor_MaxZero_ThrowsArgumentException",
+      "Status": "Passed",
+      "Duration": 0.0004324,
+      "Message": null,
+      "StackTrace": null
+    },
+    {
+      "FullName": "Game.Enemies.Tests.PlayerHealthTests.Death_ChangedIsRaisedBeforeDied",
+      "Status": "Passed",
+      "Duration": 0.000669,
+      "Message": null,
+      "StackTrace": null
+    },
+    {
+      "FullName": "Game.Enemies.Tests.PlayerHealthTests.Died_ReachesZero_RaisedOnlyOnce",
+      "Status": "Passed",
+      "Duration": 0.0002472,
+      "Message": null,
+      "StackTrace": null
+    },
+    {
+      "FullName": "Game.Enemies.Tests.PlayerHealthTests.Heal_BelowMax_IncreasesCurrent",
+      "Status": "Passed",
+      "Duration": 0.0003319,
+      "Message": null,
+      "StackTrace": null
+    },
+    {
+      "FullName": "Game.Enemies.Tests.PlayerHealthTests.Heal_Full_DoesNotRaiseChanged",
+      "Status": "Passed",
+      "Duration": 0.0003197,
+      "Message": null,
+      "StackTrace": null
+    },
+    {
+      "FullName": "Game.Enemies.Tests.PlayerHealthTests.Heal_NearMax_ClampsToMax",
+      "Status": "Passed",
+      "Duration": 0.0002165,
+      "Message": null,
+      "StackTrace": null
+    },
+    {
+      "FullName": "Game.Enemies.Tests.PlayerHealthTests.Heal_NonPositive_Throws",
+      "Status": "Passed",
+      "Duration": 0.0003037,
+      "Message": null,
+      "StackTrace": null
+    },
+    {
+      "FullName": "Game.Enemies.Tests.PlayerHealthTests.Heal_WhenDead_ReturnsZero",
+      "Status": "Passed",
+      "Duration": 0.0003484,
+      "Message": null,
+      "StackTrace": null
+    },
+    {
+      "FullName": "Game.Enemies.Tests.PlayerHealthTests.Reset_AllowsAnotherSingleDeath",
+      "Status": "Passed",
+      "Duration": 0.0003138,
+      "Message": null,
+      "StackTrace": null
+    },
+    {
+      "FullName": "Game.Enemies.Tests.PlayerHealthTests.Reset_Invalid_KeepsPreviousHealth",
+      "Status": "Passed",
+      "Duration": 0.0002998,
+      "Message": null,
+      "StackTrace": null
+    },
+    {
+      "FullName": "Game.Enemies.Tests.PlayerHealthTests.Reset_NewMax_RestoresFullAndRaisesChanged",
+      "Status": "Passed",
+      "Duration": 0.000562,
+      "Message": null,
+      "StackTrace": null
+    },
+    {
+      "FullName": "Game.Enemies.Tests.PlayerHealthTests.TryDamage_Alive_ReducesCurrentAndReturnsTrue",
+      "Status": "Passed",
+      "Duration": 0.000172,
+      "Message": null,
+      "StackTrace": null
+    },
+    {
+      "FullName": "Game.Enemies.Tests.PlayerHealthTests.TryDamage_AlreadyDead_ReturnsFalseAndNoEvent",
+      "Status": "Passed",
+      "Duration": 0.0002192,
+      "Message": null,
+      "StackTrace": null
+    },
+    {
+      "FullName": "Game.Enemies.Tests.PlayerHealthTests.TryDamage_ExceedsCurrent_ClampsToZeroAndIsDead",
+      "Status": "Passed",
+      "Duration": 0.0001837,
+      "Message": null,
+      "StackTrace": null
+    },
+    {
+      "FullName": "Game.Enemies.Tests.PlayerHealthTests.TryDamage_NonPositive_ThrowsArgumentException",
+      "Status": "Passed",
+      "Duration": 0.0003807,
+      "Message": null,
+      "StackTrace": null
+    }
+  ],
+  "main": "3c90630",
+  "date": "2026-10-04",
+  "console": {
+    "errors": 0,
+    "warnings": 0
+  }
+}

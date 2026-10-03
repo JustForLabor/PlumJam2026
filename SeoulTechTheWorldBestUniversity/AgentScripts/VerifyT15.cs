@@ -81,6 +81,54 @@ public static class VerifyT15
         UnityEngine.Object.DestroyImmediate(go); UnityEngine.Object.DestroyImmediate(query); UnityEngine.Object.DestroyImmediate(data);
         Debug.Log("T15 UPGRADE PASS");
     }
+    public static void InspectorFailures()
+    {
+        int errors = 0;
+        Application.LogCallback capture = (message, trace, type) => { if (type == LogType.Error && message.StartsWith("[Enemies] HealthController")) errors++; };
+        GameObject missing = null, invalid = null;
+        var data = ScriptableObject.CreateInstance<PlayerHealthData>();
+        Application.logMessageReceived += capture;
+        try
+        {
+            missing = new GameObject("T15 expected missing data");
+            var first = missing.AddComponent<HealthController>();
+            Require(!first.enabled, "missing data logs and disables");
+            bool uninitialized = false; try { int unused = first.Current; } catch (InvalidOperationException) { uninitialized = true; }
+            Require(uninitialized, "missing initialization throws on public access");
+            data.BaseMax = 0;
+            invalid = new GameObject("T15 expected invalid data"); invalid.SetActive(false);
+            var second = invalid.AddComponent<HealthController>();
+            var serialized = new UnityEditor.SerializedObject(second); serialized.FindProperty("data").objectReferenceValue = data; serialized.ApplyModifiedPropertiesWithoutUndo();
+            invalid.SetActive(true);
+            Require(!second.enabled && errors == 2, "invalid data logs and disables exactly once");
+            data.BaseMax = 5; data.MaxPerUpgradeLevel = -1;
+            bool rejected = false; try { data.MaxAt(0); } catch (ArgumentOutOfRangeException) { rejected = true; }
+            Require(rejected, "negative increment rejected with range exception");
+        }
+        finally
+        {
+            Application.logMessageReceived -= capture;
+            if (missing != null) UnityEngine.Object.DestroyImmediate(missing);
+            if (invalid != null) UnityEngine.Object.DestroyImmediate(invalid);
+            UnityEngine.Object.DestroyImmediate(data);
+        }
+        Debug.Log("T15 INSPECTOR FAILURE PASS: two expected LogErrors and disabled controllers.");
+    }
+    public static void GameOverProof()
+    {
+        var health = UnityEngine.Object.FindFirstObjectByType<HealthController>();
+        var panel = UnityEngine.Object.FindFirstObjectByType<HealthDebugPanel>();
+        while (!health.IsDead) { var actor = panel.DropEnemy(); actor.Step(10f); }
+        Require(GameManager.Instance.State == GameState.GameOver, "GameOver proof state");
+    }
+    public static void ActiveStopProof()
+    {
+        EventManager.RaiseRestartRequested();
+        var panel = UnityEngine.Object.FindFirstObjectByType<HealthDebugPanel>();
+        var actor = panel.DropEnemy(0.001f);
+        Require(actor != null && actor.IsAlive, "slow active pooled actor ready for Play stop");
+        Debug.Log("T15 ACTIVE STOP READY");
+    }
     private static void Require(bool pass, string description) { if (!pass) throw new InvalidOperationException("T15 FAIL: " + description); }
 }
 

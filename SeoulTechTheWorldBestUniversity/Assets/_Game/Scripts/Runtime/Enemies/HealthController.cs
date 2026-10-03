@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Game.Core;
 using UnityEngine;
 
@@ -24,7 +24,12 @@ namespace Game.Enemies
                 enabled = false; return;
             }
             upgradeQuery = upgrades.Value;
-            health = new PlayerHealth(data.MaxAt(0));
+            try { health = new PlayerHealth(data.MaxAt(0)); }
+            catch (ArgumentException exception)
+            {
+                Debug.LogError("[Enemies] HealthController has invalid PlayerHealthData: " + exception.Message, this);
+                enabled = false; return;
+            }
             health.Changed += EventManager.RaiseHealthChanged;
             health.Died += EventManager.RaisePlayerDefeated;
         }

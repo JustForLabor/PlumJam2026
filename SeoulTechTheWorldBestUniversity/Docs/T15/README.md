@@ -29,3 +29,11 @@ Enemy가 방어선에 도달하면 `EnemyReachedLine(damage)`을 발행하고 He
 PlayerHealthTests는 명세 11개와 추가 경계 5개(회복 최대치 무변경, 회복 잘못된 인자, 잘못된 Reset 상태 보존, 새 판의 사망 재발행, HealthChanged가 사망 이벤트보다 먼저 발행됨)를 포함합니다. 실행 결과는 PR의 확인 방법에 기록합니다.
 
 인터페이스 기준: [T15](https://www.notion.so/fcf8f40df7db83aca9b58132898d6112), [Enemies · Common](https://www.notion.so/8dd8f40df7db820f83eb818b8a59fca7).
+
+## 확인 결과 (2026-10-04)
+
+main 3c90630 포함 상태에서 EditMode 전체 **548/548**, PlayerHealth 신규 **16/16** 통과했습니다. 새 Play에서 위 4단계와 Inspector 실패경로가 모두 PASS했습니다. data 없음·BaseMax 0은 예상 LogError 후 비활성화, MaxPerUpgradeLevel 음수는 ArgumentOutOfRangeException으로 확인했습니다. 예상 오류를 확인해 Console을 지운 뒤 정상 적 도달·활성 풀 항목 Play 정지까지 최종 Console 오류·경고 0입니다.
+
+각 검증 함수는 같은 새 Play 세션에서 위 순서대로 1회 실행합니다. 카운터를 사용하는 SecondRoundAndSubscriptions를 같은 세션에서 반복하면 이전 판 누적 수 때문에 검증기가 실패하므로 다시 Play를 시작해야 합니다.
+
+[EditMode 결과](EditMode-result.json) · [실제 GameOver](T15-gameover.png) · [재시작 HP 5/5](T15-playing.png)

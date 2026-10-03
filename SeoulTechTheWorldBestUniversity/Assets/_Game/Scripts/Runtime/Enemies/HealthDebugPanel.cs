@@ -46,12 +46,12 @@ namespace Game.Enemies
         private void OnDefeat() => Defeats++;
         private void OnRoundEnd(RoundResult result) => RoundEnds++;
         private void OnHealthChanged(int current, int max) => HealthEvents++;
-        public Enemy DropEnemy()
+        public Enemy DropEnemy(float speedScale = 1f)
         {
             if (GameManager.Instance.State != GameState.Playing) return null;
             var bounds = field.BattlefieldWorld;
             var actor = pool.Get();
-            actor.Init(runtimeData, field, new Vector3(bounds.center.x, bounds.yMax + 0.1f * bounds.height, 0f));
+            actor.Init(runtimeData, field, new Vector3(bounds.center.x, bounds.yMax + 0.1f * bounds.height, 0f), 1f, speedScale);
             actor.Ended += OnEnded;
             actors.Add(actor);
             return actor;

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 
 namespace Game.Enemies
@@ -10,8 +10,8 @@ namespace Game.Enemies
         [Min(0)] public int MaxPerUpgradeLevel = 1;
         public int MaxAt(int level)
         {
-            if (BaseMax <= 0 || MaxPerUpgradeLevel < 0)
-                throw new ArgumentException("Invalid PlayerHealthData: " + name);
+            if (BaseMax <= 0) throw new ArgumentOutOfRangeException(nameof(BaseMax), "BaseMax must be positive.");
+            if (MaxPerUpgradeLevel < 0) throw new ArgumentOutOfRangeException(nameof(MaxPerUpgradeLevel), "MaxPerUpgradeLevel must be nonnegative.");
             if (level < 0) throw new ArgumentOutOfRangeException(nameof(level));
             return (int)Math.Min(int.MaxValue, (long)BaseMax + (long)level * MaxPerUpgradeLevel);
         }
