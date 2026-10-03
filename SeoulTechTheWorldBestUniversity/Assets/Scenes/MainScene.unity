@@ -186,6 +186,51 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6353972782345232249, guid: 77e6251d0d5acc64c8273ae0d3086bcb, type: 3}
   m_PrefabInstance: {fileID: 140644591}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &388829130
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 388829132}
+  - component: {fileID: 388829131}
+  m_Layer: 0
+  m_Name: Meta
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &388829131
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 388829130}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0b4431466a4bc614583c439f9ebb6a83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  config: {fileID: 11400000, guid: ed936fe52e51d444193c478533aa5118, type: 2}
+--- !u!4 &388829132
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 388829130}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &484181232
 GameObject:
   m_ObjectHideFlags: 0
@@ -219,7 +264,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   config: {fileID: 11400000, guid: 382029ccfcbb4136b2be6db789a42840, type: 2}
   upgrades:
-    target: {fileID: 0}
+    target: {fileID: 388829131}
 --- !u!114 &484181234
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -274,7 +319,7 @@ MonoBehaviour:
   playfield:
     target: {fileID: 692689132}
   upgrades:
-    target: {fileID: 0}
+    target: {fileID: 388829131}
   missilePrefab: {fileID: 4707252530206309844, guid: 0717a2d31ce3b6d46b00849dab8c4eb9, type: 3}
   poolRoot: {fileID: 1705742398}
   missilePrewarm: 16
@@ -886,7 +931,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   data: {fileID: 11400000, guid: 7598390da7c1c2444a7c073f1677eab5, type: 2}
   upgrades:
-    target: {fileID: 0}
+    target: {fileID: 388829131}
 --- !u!114 &997172406
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1404,4 +1449,5 @@ SceneRoots:
   - {fileID: 484181236}
   - {fileID: 997172408}
   - {fileID: 609971516}
+  - {fileID: 388829132}
   - {fileID: 614453072}
