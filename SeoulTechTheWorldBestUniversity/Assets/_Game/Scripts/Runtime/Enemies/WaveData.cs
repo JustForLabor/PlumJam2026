@@ -10,7 +10,6 @@ namespace Game.Enemies
     [CreateAssetMenu(menuName = "Game/Enemies/Wave Data")]
     public sealed class WaveData : ScriptableObject
     {
-        [Min(0.01f)] public float StartSpawnInterval = 2f;
         [Header("웨이브")]
         [Tooltip("웨이브 길이(초). 라운드 시작 = 1웨이브, 경계 시각은 다음 웨이브. 웨이브는 끝나지 않는다.")]
         [Min(0.01f)] public float WaveSeconds = 30f;
@@ -38,8 +37,6 @@ namespace Game.Enemies
         /// <summary>값과 참조를 검사한다. 잘못되면 에셋 이름과 원인을 담은 ArgumentException(수치 오류는 InnerException에 원래 예외).</summary>
         public void Validate()
         {
-            if (StartSpawnInterval <= 0f || float.IsNaN(StartSpawnInterval) || float.IsInfinity(StartSpawnInterval))
-                throw new ArgumentException("Invalid WaveData: " + name);
             if (!(XMargin01 >= 0f && XMargin01 < 0.5f))
                 throw new ArgumentException($"[Enemies] WaveData '{name}': XMargin01({XMargin01})은 0 이상 0.5 미만이어야 합니다.");
             if (Normals == null || Normals.Length == 0)

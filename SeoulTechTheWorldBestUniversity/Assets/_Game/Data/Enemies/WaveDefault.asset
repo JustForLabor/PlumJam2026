@@ -12,7 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e131a24eee66e4f41966f1cca9615094, type: 3}
   m_Name: WaveDefault
   m_EditorClassIdentifier: 
-  StartSpawnInterval: 2
   WaveSeconds: 30
   HpGrowthPerWave: 0.25
   BaseCount: 10
