@@ -20,6 +20,7 @@ namespace Game.Core
 
         /// <summary>
         /// 피격. 내부에서 HitRule.Resolve로 처리한다. 호출하는 쪽은 IsAlive(와 SpawnId)를 확인한 뒤에만 부른다.
+        /// 살아 있으면 결과의 Damage는 1 이상이어야 한다(Missile이 검사해 아니면 InvalidOperationException).
         /// 이미 죽었으면 default(Damage 0). power &lt; 1 → ArgumentOutOfRangeException(HitRule).
         /// </summary>
         HitResult ReceiveHit(int power);
