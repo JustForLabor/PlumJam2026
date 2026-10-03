@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: BossEnemy
   m_EditorClassIdentifier: 
   Hp: 4
-  SpeedRatioPerSec: 0.08
-  LineDamage: 1
-  Reward: 1
+  SpeedRatioPerSec: 0.04
+  LineDamage: 3
+  Reward: 10
   IsBoss: 1
   Prefab: {fileID: 1589875756067991848, guid: 353beacb5f790a346a7690829e335564, type: 3}
   Prewarm: 6

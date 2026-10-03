@@ -12,7 +12,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e131a24eee66e4f41966f1cca9615094, type: 3}
   m_Name: WaveDefault
   m_EditorClassIdentifier: 
-  StartSpawnInterval: 2
+  WaveSeconds: 30
+  HpGrowthPerWave: 0.25
+  BaseCount: 10
+  CountStepWaves: 5
+  CountStep: 5
+  MaxCount: 60
+  BossEvery: 10
+  BossRatio: 0.5
+  Boss: {fileID: 11400000, guid: 94f8281e671e13d4c96825b2d37a2e0d, type: 2}
   XMargin01: 0.08
   Normals:
   - {fileID: 11400000, guid: 4360d4106ab55bb4f816fdf5a3dce3d6, type: 2}
