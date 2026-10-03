@@ -1,0 +1,17 @@
+{
+    "normalConsoleErrors":  0,
+    "utc":  "2026-10-03T17:28:31Z",
+    "base":  "f4d9eb6",
+    "existingPlayChecks":  12,
+    "expectedInspectorLogErrors":  1,
+    "settingsChecks":  2,
+    "skipped":  0,
+    "expectedHookLogExceptions":  1,
+    "normalConsoleWarnings":  0,
+    "resolutionProof":  "Prior 01550d6 verification: 540x960 and 540x1200, arrival 12.5 seconds",
+    "mode":  "EditMode",
+    "hookGuardChecks":  6,
+    "total":  583,
+    "passed":  583,
+    "failed":  0
+}
