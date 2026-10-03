@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Game.EditorTools
 {
     /// <summary>
-    /// Android APK 빌드. 파일 이름은 빌드·배포 규칙대로 PlumJam_v&lt;bundleVersion&gt;_&lt;MMdd-HHmm&gt;.apk.
+    /// Android APK 빌드. 파일 이름은 빌드·배포 규칙대로 MergeBlaster_v&lt;bundleVersion&gt;_&lt;MMdd-HHmm&gt;.apk.
     /// 씬은 Build Settings에서 켜진 것, 버전·패키지 이름은 Player Settings 값을 그대로 쓴다.
     /// batchmode: -buildTarget Android -executeMethod Game.EditorTools.AndroidBuild.BuildDevelopment(또는 BuildRelease)
     ///            [-buildOutput &lt;폴더&gt;] — 폴더를 빼면 프로젝트의 Builds/Android(git 제외).
@@ -35,7 +35,7 @@ namespace Game.EditorTools
 
             string folder = CommandLineValue("-buildOutput") ?? DefaultOutputFolder;
             Directory.CreateDirectory(folder);
-            string path = Path.Combine(folder, $"PlumJam_v{PlayerSettings.bundleVersion}_{DateTime.Now:MMdd-HHmm}.apk");
+            string path = Path.Combine(folder, $"MergeBlaster_v{PlayerSettings.bundleVersion}_{DateTime.Now:MMdd-HHmm}.apk");
 
             // Gradle 증분 패키징은 이전 APK를 덧써서 빈 공간(약 17MB)을 남긴다. 이전 출력을 지워 매번 새로 묶게 한다.
             const string gradleProjects = "Library/Bee/Android/Prj";

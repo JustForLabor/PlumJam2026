@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # T38 RC·T39 최종 APK 빌드(Git Bash). 빌드·배포 규칙(10/4 확정):
-#   APK 이름 PlumJam_v<버전>_<MMdd-HHmm>.apk, 버전 0.9(RC)·1.0(최종), versionCode = 버전 × 10, 일반 빌드(Development 끔),
+#   APK 이름 MergeBlaster_v<버전>_<MMdd-HHmm>.apk, 버전 0.9(RC)·1.0(최종), versionCode = 버전 × 10, 일반 빌드(Development 끔),
 #   main에 태그 v<버전>, APK는 GitHub Release에 첨부.
 # 빌드 자체는 T18의 Game.EditorTools.AndroidBuild.BuildRelease(Assets/_Game/Editor/AndroidBuild.cs)를 그대로 부른다.
 #
@@ -132,8 +132,8 @@ cmd_build() {
     die "Unity 빌드 실패(종료 코드 $status, $(( SECONDS - t0 ))초). 로그: $log"
   fi
 
-  local apk; apk=$(ls -t "$out"/PlumJam_v"$ver"_*.apk 2>/dev/null | head -1)
-  [[ -n $apk && -f $apk ]] || die "빌드는 끝났지만 $out에 PlumJam_v${ver}_*.apk가 없습니다. 로그: $log"
+  local apk; apk=$(ls -t "$out"/MergeBlaster_v"$ver"_*.apk 2>/dev/null | head -1)
+  [[ -n $apk && -f $apk ]] || die "빌드는 끝났지만 $out에 MergeBlaster_v${ver}_*.apk가 없습니다. 로그: $log"
   local size; size=$(du -m "$apk" | cut -f1)
   say "완료 $(( SECONDS - t0 ))초 · $apk (${size}MB)"
   echo
@@ -161,7 +161,7 @@ cmd_publish() {
   [[ -n $ver && -n $apk ]] || usage
   version_code "$ver" >/dev/null
   [[ -f $apk ]] || die "APK가 없습니다: $apk"
-  [[ $(basename "$apk") == PlumJam_v"$ver"_*.apk ]] || die "APK 이름이 버전 $ver와 맞지 않습니다: $(basename "$apk")"
+  [[ $(basename "$apk") == MergeBlaster_v"$ver"_*.apk ]] || die "APK 이름이 버전 $ver와 맞지 않습니다: $(basename "$apk")"
   local tag="v$ver" top; top=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
   ! git -C "$top" rev-parse -q --verify "refs/tags/$tag" >/dev/null || die "태그 $tag가 이미 있습니다."
   local head; head=$(git -C "$top" rev-parse --short HEAD)
