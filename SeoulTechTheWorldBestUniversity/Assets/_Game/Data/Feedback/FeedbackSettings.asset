@@ -15,9 +15,13 @@ MonoBehaviour:
   sfxEnabled: 1
   cameraShakeEnabled: 1
   gridWiggleEnabled: 1
+  damagePopupEnabled: 1
   hitStopEnabled: 1
+  bloomEnabled: 1
+  backgroundScrollEnabled: 1
   shakeIntensity: 1
   hitStopScale: 1
+  popupScale: 1
   mergeScale: 0000000002000000040000000700000009000000
   mergeBaseSemitone: -7
   comboMaxSteps: 4
@@ -41,3 +45,11 @@ MonoBehaviour:
   killHitStop: 0
   bossKillHitStop: 0.12
   lineHitStop: 0.05
+  popupLifetime: 0.6
+  popupRise: 0.8
+  popupOffset: {x: 0, y: 1}
+  popupJitterX: 0.25
+  popupColor: {r: 1, g: 1, b: 1, a: 1}
+  popupKillColor: {r: 1, g: 0.85, b: 0.2, a: 1}
+  popupKillScale: 1.3
+  scrollSpeed: 0.6

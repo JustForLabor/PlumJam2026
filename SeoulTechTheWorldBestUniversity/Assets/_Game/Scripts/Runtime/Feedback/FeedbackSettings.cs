@@ -5,7 +5,7 @@ namespace Game.Feedback
 {
     /// <summary>
     /// 연출 켜기/끄기·세기 설정 SO. FeedbackDirector가 Instantiate한 복사본을 쓰므로 플레이 중 토글은 복사본(Director.Settings)에 한다.
-    /// 소리 채널(T22)·머지음 음계(T23)·카메라 셰이크·그리드 흔들림·히트스톱(T25) 값을 둔다. 팝업·배경 값은 해당 작업에서 추가한다.
+    /// 소리 채널(T22)·머지음 음계(T23)·카메라 셰이크·그리드 흔들림·히트스톱·데미지 숫자·Bloom·배경 스크롤(T25) 값을 둔다.
     /// 잘못된 값(음수·NaN·무한대 등)은 Director가 Awake에서 검사해 LogError 후 꺼진다(인스펙터는 [Min]·[Range]로 먼저 막는다).
     /// </summary>
     [CreateAssetMenu(menuName = "Game/Feedback/FeedbackSettings", fileName = "FeedbackSettings")]
@@ -18,14 +18,22 @@ namespace Game.Feedback
         [SerializeField] private bool cameraShakeEnabled = true;
         [Tooltip("끄면 불발 그리드 흔들림을 재생하지 않는다(라운드 시작·메뉴의 Cancel은 그대로)")]
         [SerializeField] private bool gridWiggleEnabled = true;
+        [Tooltip("끄면 데미지 숫자를 내지 않는다(이미 떠 있는 숫자는 끝까지, 라운드 시작·메뉴의 ReleaseAll은 그대로)")]
+        [SerializeField] private bool damagePopupEnabled = true;
         [Tooltip("끄면 GameManager에 히트스톱을 요청하지 않는다")]
         [SerializeField] private bool hitStopEnabled = true;
+        [Tooltip("Director가 PostFx(Global Volume, Bloom) 오브젝트를 SetActive한다. 전체 화면 패스라 중저사양 프레임이 부족하면 끈다(실기기 확인 후 결정)")]
+        [SerializeField] private bool bloomEnabled = true;
+        [Tooltip("끄면 배경 스크롤이 그 자리에서 멈춘다")]
+        [SerializeField] private bool backgroundScrollEnabled = true;
 
         [Header("세기 배율")]
         [Tooltip("셰이크 최대 이동에 곱한다(trauma가 아니라 오프셋에). 0 = 끔과 같음, 2 이하 권장")]
         [Min(0f)] [SerializeField] private float shakeIntensity = 1f;
         [Tooltip("히트스톱 초에 곱한다. 0 = 끔과 같음, 2 이하 권장. 결과는 GameManager 상한(0.3초)에서 잘린다")]
         [Min(0f)] [SerializeField] private float hitStopScale = 1f;
+        [Tooltip("데미지 숫자 크기에 곱한다(처치 타격 배율과 함께). 0 = 끔과 같음, 2 이하 권장")]
+        [Min(0f)] [SerializeField] private float popupScale = 1f;
 
         [Header("머지음")]
         [Tooltip("음계(반음). 도수 0부터 차례로 쓰고, 길이를 넘으면 12반음씩 옥타브를 올린다. 기본 메이저 펜타토닉. 비우면 Director가 꺼진다")]
@@ -83,6 +91,26 @@ namespace Game.Feedback
         [Tooltip("적의 방어선 도달")]
         [Min(0f)] [SerializeField] private float lineHitStop = 0.05f;
 
+        [Header("데미지 숫자 (색·크기는 아트 확정 후 교체)")]
+        [Tooltip("떠 있는 시간(초, scaled라 일시정지·히트스톱 때 같이 멈춤)")]
+        [Min(0.01f)] [SerializeField] private float popupLifetime = 0.6f;
+        [Tooltip("수명 동안 올라가는 거리(월드 유닛, ease-out)")]
+        [Min(0f)] [SerializeField] private float popupRise = 0.8f;
+        [Tooltip("EnemyHit 위치(적 피벗 = 몸 중심)에서 시작 위치까지(월드 유닛). 적 HP 숫자(피벗 위 0.6)와 겹치지 않게 그 위에서 시작")]
+        [SerializeField] private Vector2 popupOffset = new Vector2(0f, 1f);
+        [Tooltip("시작 x를 −이 값 ~ +이 값에서 무작위로 흩뜨린다(같은 자리 연타의 숫자가 겹치지 않게)")]
+        [Min(0f)] [SerializeField] private float popupJitterX = 0.25f;
+        [Tooltip("일반 타격 숫자 색")]
+        [SerializeField] private Color popupColor = Color.white;
+        [Tooltip("처치 타격(남은 HP 0) 숫자 색")]
+        [SerializeField] private Color popupKillColor = new Color(1f, 0.85f, 0.2f, 1f);
+        [Tooltip("처치 타격 숫자 크기 배율")]
+        [Min(0.01f)] [SerializeField] private float popupKillScale = 1.3f;
+
+        [Header("배경 스크롤")]
+        [Tooltip("아래로 흐르는 속도(월드 유닛/초, scaled). 0 = 정지. 웨이브와 무관하게 고정(10/4: 화면 보고 결정)")]
+        [Min(0f)] [SerializeField] private float scrollSpeed = 0.6f;
+
         public bool SfxEnabled
         {
             get => sfxEnabled;
@@ -101,14 +129,34 @@ namespace Game.Feedback
             set => gridWiggleEnabled = value;
         }
 
+        public bool DamagePopupEnabled
+        {
+            get => damagePopupEnabled;
+            set => damagePopupEnabled = value;
+        }
+
         public bool HitStopEnabled
         {
             get => hitStopEnabled;
             set => hitStopEnabled = value;
         }
 
+        /// <summary>바꾸면 Director가 다음 LateUpdate에서 PostFx 오브젝트에 반영한다.</summary>
+        public bool BloomEnabled
+        {
+            get => bloomEnabled;
+            set => bloomEnabled = value;
+        }
+
+        public bool BackgroundScrollEnabled
+        {
+            get => backgroundScrollEnabled;
+            set => backgroundScrollEnabled = value;
+        }
+
         public float ShakeIntensity => shakeIntensity;
         public float HitStopScale => hitStopScale;
+        public float PopupScale => popupScale;
 
         public IReadOnlyList<int> MergeScale => mergeScale;
         public float MergeBaseSemitone => mergeBaseSemitone;
@@ -137,5 +185,15 @@ namespace Game.Feedback
         public float KillHitStop => killHitStop;
         public float BossKillHitStop => bossKillHitStop;
         public float LineHitStop => lineHitStop;
+
+        public float PopupLifetime => popupLifetime;
+        public float PopupRise => popupRise;
+        public Vector2 PopupOffset => popupOffset;
+        public float PopupJitterX => popupJitterX;
+        public Color PopupColor => popupColor;
+        public Color PopupKillColor => popupKillColor;
+        public float PopupKillScale => popupKillScale;
+
+        public float ScrollSpeed => scrollSpeed;
     }
 }
