@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -42,6 +43,13 @@ namespace Game.Core
         /// <summary>직전 RoundEnded 값. 결과 화면이 늦게 켜질 때 조회용.</summary>
         public RoundResult LastResult { get; private set; }
 
+        // 에디터에서 잘못 입력한 값을 바로 범위 안으로 돌린다. 런타임에는 Awake가 검사해 예외로 알린다.
+        private void OnValidate()
+        {
+            if (!(maxHitStopSeconds > 0f) || float.IsInfinity(maxHitStopSeconds)) maxHitStopSeconds = 0.3f;
+            if (!(hitStopTimeScale >= 0f && hitStopTimeScale < 1f)) hitStopTimeScale = 0f;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() => Instance = null;
 
@@ -53,10 +61,18 @@ namespace Game.Core
                 Destroy(gameObject);
                 return;
             }
+            // 인스펙터 값이 잘못됐으면 조용히 바꾸지 않고 예외로 알린다(에디터에서는 OnValidate가 먼저 보정한다).
+            // Instance를 정하기 전에 검사하므로, 실패하면 이 GameManager는 Instance가 되지 않고 OnEnable·Start·Update도
+            // 아무것도 하지 않아 같은 원인으로 오류가 줄줄이 이어지지 않는다.
+            if (!(hitStopTimeScale >= 0f && hitStopTimeScale < 1f))
+                throw new InvalidOperationException(
+                    $"[Core] hitStopTimeScale({hitStopTimeScale})은 0 이상 1 미만이어야 합니다(0 = 완전 정지). GameManager 인스펙터를 확인하세요.");
+            var timer = new HitStopTimer(maxHitStopSeconds);
+
             Instance = this;
             Application.targetFrameRate = 60;
             Time.timeScale = 1f;
-            hitStop = new HitStopTimer(Mathf.Max(0.01f, maxHitStopSeconds));
+            hitStop = timer;
             roundStats = new RoundStats();
         }
 
@@ -123,12 +139,15 @@ namespace Game.Core
         }
 
         /// <summary>
-        /// 히트스톱 요청(초). Playing일 때만 적용하고 그 외 상태·0 이하는 무시한다.
-        /// 겹치면 긴 쪽을 유지하고 maxHitStopSeconds를 넘지 않는다. 상태가 바뀌면 즉시 취소된다.
+        /// 히트스톱 요청(초). 인자 검사는 상태와 관계없이 먼저 한다: 음수·NaN·무한대는 호출한 쪽 버그라 예외.
+        /// 그다음 Playing이 아니면 무시한다(상태에 따른 정상 흐름). 0은 '히트스톱 끔' 설정값이라 무시한다.
+        /// 양수는 겹치면 긴 쪽을 유지하고 maxHitStopSeconds를 넘지 않는다. 상태가 바뀌면 즉시 취소된다.
         /// Time.timeScale은 GameManager만 바꾸므로 다른 모듈은 이 메서드만 호출한다.
         /// </summary>
+        /// <exception cref="System.ArgumentOutOfRangeException">seconds가 음수·NaN·무한대(상태와 관계없이)</exception>
         public void RequestHitStop(float seconds)
         {
+            HitStopTimer.ValidateRequest(seconds);
             if (hitStop == null || State != GameState.Playing) return;
             if (hitStop.Request(seconds))
                 Time.timeScale = hitStopTimeScale;
