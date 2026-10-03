@@ -74,6 +74,8 @@ namespace Game.Combat
 
             // ④
             HitResult hit = target.ReceiveHit(Power);
+            // 피격 이벤트 처리 중에 라운드가 다시 시작되는 등으로 이미 풀에 반환됐으면(host가 비워짐) 더 하지 않는다.
+            if (host == null) return false;
             switch (MissileHit.Resolve(host.CarryOverEnabled, Power, hit, out int nextPower))
             {
                 case MissileHitOutcome.Retarget:

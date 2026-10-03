@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Game.Common;
 using Game.Core;
 using UnityEngine;
 
@@ -6,13 +8,18 @@ namespace Game.Combat
 {
     /// <summary>
     /// 발사 타이머·대기열 구동, 탄약 소모·발사·출격, 미사일 일괄 구동, Combat 이벤트 발행(Raise는 여기서만).
-    /// T09: 발사 흐름 ①~③(타이머·즉시 발사 → 탄약 소모 → 대기열·발사 이벤트)과 라운드 시작·메뉴 진입 초기화.
-    /// 출격(④: LaunchQueue.Tick으로 꺼내 미사일 발사)과 미사일(⑤)·풀(missilePrefab·poolRoot)은
-    /// C의 IPoolable·ComponentPool이 main에 들어온 뒤 T12에서 채운다. 그 전까지 미사일은 포대 위 대기 자리에 쌓이기만 한다.
+    /// 매 프레임(Update): ①~③ 타이머 만료 → 발사(탄약 소모 → 대기열·발사 이벤트, T09)
+    ///   → ④ 출격: 화면 안에 적이 있으면 LaunchQueue.Tick으로 꺼내 풀에서 미사일을 받아 WaitingPosition에서 Launch(T12)
+    ///   → ⑤ 활성 미사일을 역순으로 Step, 끝난 미사일은 풀 반환(T12) → 즉시 발사 가능 여부 변화 알림.
+    /// RoundStarted·Menu 진입 때 대기열을 비우고 날아가는 미사일을 모두 풀에 돌려준다.
+    /// GameOver·Paused에서는 Step하지 않으므로 미사일은 그 자리에 멈춰 있다.
     /// Playing일 때만 구동한다. Playing 여부는 StateChanged로 캐시하고, 켜질 때만 GameManager.Instance.State를 한 번 읽는다(폴링하지 않음).
     /// </summary>
     public sealed class FireController : MonoBehaviour
     {
+        // ComponentPool의 비활성 보관 상한(기본값과 같음). 사전 생성 수도 이를 넘을 수 없다.
+        private const int MissilePoolMaxSize = 256;
+
         [SerializeField] private CombatConfig config;
 
         [Tooltip("CraftGrid(B)의 CraftGridView")]
@@ -30,6 +37,17 @@ namespace Game.Combat
         [Tooltip("선택. MetaService(C). 라운드 시작 때 이월 강화 여부를 읽는다. 비우면 강화 레벨 0(이월 꺼짐)")]
         [SerializeField] private InterfaceRef<IUpgradeQuery> upgrades;
 
+        [Tooltip("유도탄 프리팹(Prefabs/Combat/Missile.prefab)")]
+        [SerializeField] private Missile missilePrefab;
+
+        [Tooltip("선택. 미사일 풀과 날아가는 미사일의 부모. 움직이지 않고 스케일 1인 오브젝트. 비우면 이 오브젝트")]
+        [SerializeField] private Transform poolRoot;
+
+        [Tooltip("Awake에서 미리 만들어 둘 미사일 수(0~256)")]
+        [SerializeField] private int missilePrewarm = 16;
+
+        private readonly List<Missile> flying = new List<Missile>();
+        private ComponentPool<Missile> pool;
         private FireTimer timer;
         private LaunchQueue queue;
         private IAmmoSource ammo;
@@ -66,8 +84,8 @@ namespace Game.Combat
         /// <summary>포대 위 대기 미사일 수(변화는 MissileQueueChanged).</summary>
         public int WaitingMissiles => queue != null ? queue.Count : 0;
 
-        /// <summary>날아가는 미사일 수. 미사일은 T12에서 추가되므로 그 전까지 0.</summary>
-        public int FlyingMissiles => 0;
+        /// <summary>출격해 아직 풀에 돌아가지 않은 미사일 수(목표 추격·복귀 비행 중, GameOver에서 멈춰 있는 것 포함).</summary>
+        public int FlyingMissiles => flying.Count;
 
         /// <summary>= IPlayfield.TurretPosition + config.WaitingOffset(월드 유닛). 출격 지점이자 복귀 목표(슬롯 0).</summary>
         public Vector3 WaitingPosition =>
@@ -108,7 +126,8 @@ namespace Game.Combat
                       & Require(ammo != null, "ammoSource")
                       & Require(formula != null, "powerFormula")
                       & Require(targetProvider != null, "targets")
-                      & Require(field != null, "playfield");
+                      & Require(field != null, "playfield")
+                      & Require(missilePrefab != null, "missilePrefab");
             if (!ok)
             {
                 enabled = false;
@@ -117,6 +136,20 @@ namespace Game.Combat
 
             timer = new FireTimer(config.FireInterval, config.MinManualInterval);
             queue = new LaunchQueue(config.LaunchInterval, config.MaxWaiting);
+            pool = new ComponentPool<Missile>(missilePrefab, poolRoot != null ? poolRoot : transform,
+                                              Mathf.Clamp(missilePrewarm, 0, MissilePoolMaxSize), MissilePoolMaxSize);
+        }
+
+        private void OnValidate()
+        {
+            missilePrewarm = Mathf.Clamp(missilePrewarm, 0, MissilePoolMaxSize);
+        }
+
+        // 풀이 만든 미사일(날아가는 것 포함)과 보관 루트를 파괴한다. 반환 훅은 부르지 않는다(ComponentPool 규약).
+        private void OnDestroy()
+        {
+            pool?.Dispose();
+            flying.Clear();
         }
 
         private void OnEnable()
@@ -144,11 +177,13 @@ namespace Game.Combat
         private void Update()
         {
             // GameOver·Paused·Menu에서는 아무것도 구동하지 않는다(Paused·히트스톱은 deltaTime 0이기도 하다).
+            // GameOver에서 날아가던 미사일은 Step하지 않으므로 그 자리에 멈춰 있다.
             if (!playing) return;
 
-            if (timer.Tick(Time.deltaTime)) Fire();
-
-            // 출격(④: queue.Tick(dt, hasTarget) → 미사일 발사)과 미사일 일괄 구동(⑤)은 T12.
+            float dt = Time.deltaTime;
+            if (timer.Tick(dt)) Fire();
+            LaunchNext(dt);
+            StepMissiles(dt);
 
             // 최소 간격이 지나 즉시 발사가 가능해진 것 등 시간 흐름으로 생긴 변화를 알린다.
             NotifyFireNowIfChanged();
@@ -159,20 +194,22 @@ namespace Game.Combat
             playing = to == GameState.Playing;
             if (to == GameState.Menu)
             {
-                // 메뉴로 나가면 남은 대기 미사일을 비운다(날아가는 미사일 정리는 T12).
+                // 메뉴로 나가면 남은 대기 미사일을 비우고 날아가는 미사일을 모두 풀에 돌려준다.
                 queue.Clear();
+                ReleaseAllMissiles();
                 NotifyQueueIfChanged();
             }
         }
 
         /// <summary>
-        /// 새 라운드: 대기열 비움 → 간격 복원 → 타이머 Restart(바로 즉시 발사 가능, 10/3 결정) → 이월 강화 캐시 →
+        /// 새 라운드: 대기열 비움·미사일 전부 반환 → 간격 복원 → 타이머 Restart(바로 즉시 발사 가능, 10/3 결정) → 이월 강화 캐시 →
         /// 초기값 3종(FireTimerReset·MissileQueueChanged(0)·FireNowAvailabilityChanged(true))을 변화와 무관하게 재발행.
         /// UI는 RoundStarted를 구독하지 않고 이 3종으로 초기화한다. RoundStarted 다음에 StateChanged(→Playing)가 온다.
         /// </summary>
         private void OnRoundStarted()
         {
             queue.Clear();
+            ReleaseAllMissiles();
             timer.Interval = config.FireInterval;
             timer.Restart();
             CarryOverEnabled = upgradeQuery != null && upgradeQuery.GetLevel(UpgradeId.CarryOver) > 0;
@@ -221,6 +258,48 @@ namespace Game.Combat
             EventManager.RaiseFireTimerReset(timer.Interval);
             NotifyQueueIfChanged();
             NotifyFireNowIfChanged();
+        }
+
+        /// <summary>
+        /// 출격(④). 화면(전장) 안에 적이 있고 출격 간격이 지났으면 대기열 맨 앞을 꺼내
+        /// 풀에서 받은 미사일을 WaitingPosition에서 Launch한다(Tick 1회에 최대 1발). 대기 수가 바뀌었으니 MissileQueueChanged.
+        /// 화면 안의 적만 고르는 것은 ITargetProvider 구현(C)이 보장한다.
+        /// </summary>
+        private void LaunchNext(float dt)
+        {
+            bool hasTarget = targetProvider.TryGetFrontmost(out _);
+            if (!queue.Tick(dt, hasTarget, out int power)) return;
+
+            Vector3 from = WaitingPosition;
+            Missile missile = pool.Get(from, Quaternion.identity);
+            // Launch보다 먼저 목록에 넣는다. Launch가 실패해도 다음 Step이 false를 돌려 풀에 반환된다.
+            flying.Add(missile);
+            missile.Launch(this, power, from);
+            NotifyQueueIfChanged();
+        }
+
+        /// <summary>
+        /// 미사일 일괄 구동(⑤). 역순으로 Step하고 false면 목록에서 빼고 풀에 반환한다(역순이라 빼도 남은 인덱스가 밀리지 않는다).
+        /// Step 안의 이벤트(피격·Requeue)로 라운드가 다시 시작돼 목록이 비워지면 이미 반환된 것이므로 멈춘다.
+        /// </summary>
+        private void StepMissiles(float dt)
+        {
+            for (int i = flying.Count - 1; i >= 0 && i < flying.Count; i--)
+            {
+                Missile missile = flying[i];
+                // 풀에 반환하지 않고 Destroy된 미사일은 목록에서만 뺀다(풀의 활성 기록은 ReleaseAll이 정리).
+                if (missile != null && missile.Step(dt)) continue;
+                if (i >= flying.Count || !ReferenceEquals(flying[i], missile)) continue;
+                flying.RemoveAt(i);
+                if (missile != null) pool.Release(missile);
+            }
+        }
+
+        // 라운드 시작·메뉴 진입. 각 미사일의 OnPoolRelease가 상태·목표를 비운다.
+        private void ReleaseAllMissiles()
+        {
+            flying.Clear();
+            pool.ReleaseAll();
         }
 
         /// <summary>
