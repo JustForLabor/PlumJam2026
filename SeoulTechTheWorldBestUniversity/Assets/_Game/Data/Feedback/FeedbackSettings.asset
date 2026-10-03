@@ -13,5 +13,12 @@ MonoBehaviour:
   m_Name: FeedbackSettings
   m_EditorClassIdentifier: 
   sfxEnabled: 1
+  mergeScale: 0000000002000000040000000700000009000000
+  mergeBaseSemitone: -7
+  comboMaxSteps: 4
+  minPitch: 0.5
+  maxPitch: 2.5
+  mergeStagger: 0.05
+  bigMergeLevel: 6
   firePitchPerLevel: -0.03
   fireMinPitch: 0.5
