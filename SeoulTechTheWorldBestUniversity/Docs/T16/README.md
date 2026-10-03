@@ -26,8 +26,8 @@ UiActionButton은 *Requested 이벤트만 보낸다. 상태에 따른 허용·Ti
 
 ## 검증 (2026-10-04 KST)
 
-- main 34c7e03(10/4 CombatConfig 기본 에셋 포함)과 T05 a5ff044(검사 제거·고지 유지) 반영. T07 수정 포함. ComponentPool.cs의 Git blob이 main과 동일하다.
-- UiScreenRulesTests 6개·FireGaugeTests 11개, 전체 EditMode 378/378 통과(실패·건너뜀 0).
+- main 185faf9(10/4 Core 검증·Swipe·CombatConfig 반영)과 T05 a5ff044(검사 제거·고지 유지) 반영. T07 수정 포함. ComponentPool.cs의 Git blob이 main과 동일하다.
+- UiScreenRulesTests 6개·FireGaugeTests 11개, 전체 EditMode 445/445 통과(실패·건너뜀 0).
 - 실제 frameCount 진행 확인 후 Views: 하트 재사용·빈 색, 장전 0~7·위력 변경, 보스 문구, 대기 숨김/표시, 발사 가능 여부, 네 상태 매핑, 숨긴 상태의 이벤트 수신, RoundStarted 미구독, 단일 요청·점멸·EventSystem 1개 확인.
 - GaugePaused → 다른 프레임 → GaugeResume → GaugeExpired: scaled 시간 0일 때 정지, 재개 후 3초→0, 점멸 색 복원 확인.
 - 540×960(9:16)·540×1200(9:20): HUD 4개 버튼 및 일시정지 3개 버튼이 화면 안에 있고 GraphicRaycaster의 실제 포인터 클릭이 해당 요청을 1회 발행. 일시정지 배경이 HUD 터치를 차단한다.
