@@ -7,6 +7,7 @@ namespace Game.Craft
     /// <summary>
     /// 블록 1개 표시. 숫자 = IPowerFormula.PowerOf(Level)의 약식 표기(NumberFormat.Compact), 색은 레벨별.
     /// 이동·생성·병합 연출(병합 팝 + 숫자 펀치)은 스스로 진행한다(scaled 시간이라 일시정지·히트스톱 때 함께 멈춤). 풀은 CraftGridView가 소유.
+    /// 장전 강조(SetLoaded): 다음 발사로 소모될 블록은 바탕을 T05 TileLoaded로 바꾸고 숫자를 밝게 한다. 어느 블록인지는 CraftGridView가 정한다.
     /// </summary>
     public sealed class TileView : MonoBehaviour
     {
@@ -26,10 +27,24 @@ namespace Game.Craft
         [Tooltip("병합 팝과 함께 숫자만 더 튀는 최대 배율(블록 팝 배율에 곱해짐). 1이면 숫자 펀치 없음. 제안값, 튜닝 필요")]
         [Min(1f)] [SerializeField] private float labelPunchScale = 1.2f;
 
+        [Header("장전 강조 (T23)")]
+        [Tooltip("다음 발사로 소모될 블록의 바탕(T05 Sprites/TileLoaded, 테마 키 TileLoaded)")]
+        [SerializeField] private Sprite loadedSprite = null;
+        [Tooltip("장전 바탕 색. 흰색이면 스프라이트 색 그대로")]
+        [SerializeField] private Color loadedBodyColor = Color.white;
+        [Tooltip("장전 블록 숫자 색. 기본 = T05 글자색 #F4F2ED(어두운 빨강 바탕 위)")]
+        [SerializeField] private Color loadedLabelColor = new Color(0.957f, 0.949f, 0.929f);
+
         private IPowerFormula _formula;
         private TileData _tile;
         private Vector3 _baseScale = Vector3.one;
         private Vector3 _labelBaseScale = Vector3.one;
+
+        // 장전 강조를 끌 때 되돌릴 원래 모습(Awake에서 프리팹 값을 기억)
+        private Sprite _baseSprite;
+        private Color _baseBodyColor = Color.white;
+        private Color _baseLabelColor = Color.white;
+        private bool _loaded;
 
         private Vector3 _moveFrom;
         private Vector3 _moveTo;
@@ -46,6 +61,9 @@ namespace Game.Craft
 
         public TileData Tile => _tile;
 
+        /// <summary>장전 강조 중인지(SetLoaded).</summary>
+        public bool IsLoaded => _loaded;
+
         private void Awake()
         {
             if (body == null)
@@ -55,8 +73,19 @@ namespace Game.Craft
                 return;
             }
             _baseScale = transform.localScale;
+            _baseSprite = body.sprite;
+            _baseBodyColor = body.color;
             if (label != null)
+            {
                 _labelBaseScale = label.transform.localScale;
+                _baseLabelColor = label.color;
+            }
+
+            if (loadedSprite == null)
+            {
+                Debug.LogError("[Craft] TileView: loadedSprite(T05 TileLoaded)가 비어 있습니다.", this);
+                enabled = false;
+            }
         }
 
         /// <summary>활성화 전에 호출. 구독은 OnEnable, 해제는 OnDisable.</summary>
@@ -84,16 +113,27 @@ namespace Game.Craft
             StopAnimations();
         }
 
-        /// <summary>숫자 = formula.PowerOf(Level)의 약식 표기, 색은 레벨별.</summary>
+        /// <summary>숫자 = formula.PowerOf(Level)의 약식 표기, 색은 레벨별(장전 강조 중이면 장전 모습 유지).</summary>
         public void SetTile(TileData tile)
         {
             _tile = tile;
             if (tile.IsEmpty)
                 return;
 
-            if (levelColors != null && levelColors.Length > 0)
-                body.color = levelColors[(tile.Level - 1) % levelColors.Length];
+            ApplyLook();
             RefreshLabel();
+        }
+
+        /// <summary>
+        /// 장전 강조 켜기·끄기. 켜면 바탕 = loadedSprite·loadedBodyColor, 숫자 = loadedLabelColor. 끄면 원래 바탕·레벨 색·숫자 색.
+        /// 어느 블록을 켤지는 CraftGridView가 AmmoProvider의 장전 칸으로 정하고, 풀에 돌려줄 때 끈다(비활성만으로는 끄지 않음).
+        /// </summary>
+        public void SetLoaded(bool loaded)
+        {
+            if (_loaded == loaded)
+                return;
+            _loaded = loaded;
+            ApplyLook();
         }
 
         /// <summary>현재 위치에서 localTarget까지 이동. duration ≤ 0이면 즉시 이동(진행 중인 이동도 바로 끝냄).</summary>
@@ -204,6 +244,26 @@ namespace Game.Craft
             _punchDuration = 0f;
             if (label != null)
                 label.transform.localScale = _labelBaseScale;
+        }
+
+        /// <summary>바탕·숫자 색을 장전 여부와 레벨에 맞춘다.</summary>
+        private void ApplyLook()
+        {
+            if (_loaded)
+            {
+                body.sprite = loadedSprite;
+                body.color = loadedBodyColor;
+            }
+            else
+            {
+                body.sprite = _baseSprite;
+                body.color = !_tile.IsEmpty && levelColors != null && levelColors.Length > 0
+                    ? levelColors[(_tile.Level - 1) % levelColors.Length]
+                    : _baseBodyColor;
+            }
+
+            if (label != null)
+                label.color = _loaded ? loadedLabelColor : _baseLabelColor;
         }
 
         // IPowerFormula.Changed는 발행 쪽(PowerFormula)이 EventManager.Invoke로 핸들러를 격리한다.
