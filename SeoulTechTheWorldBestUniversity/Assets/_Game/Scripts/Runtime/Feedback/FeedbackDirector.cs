@@ -57,18 +57,17 @@ namespace Game.Feedback
             }
             _settings = Instantiate(settings);
 
-            // 설정 SO 입력 경계: 값이 잘못되면(빈 mergeScale, minPitch > maxPitch, 음수·NaN trauma 등) 첫 이벤트에서 터지기 전에 알리고 꺼진다.
+            // 설정 SO 입력 경계: 값이 잘못되면(빈 mergeScale, minPitch > maxPitch, 음수·NaN trauma 등) 첫 이벤트를 기다리지 않고 여기서 예외로 멈춘다(10/4 오류 처리 원칙).
+            // 복사본을 비워 두므로 이어지는 OnEnable도 RequireInitialized에서 막힌다.
             try
             {
                 ValidateSettings();
             }
             catch (ArgumentException e)
             {
-                Debug.LogError($"[Feedback] FeedbackDirector: {settings.name}의 설정이 잘못되었습니다. {e.Message}", this);
                 Destroy(_settings);
                 _settings = null;
-                enabled = false;
-                return;
+                throw new InvalidOperationException($"[Feedback] FeedbackDirector: {settings.name}의 설정이 잘못되었습니다. {e.Message}", e);
             }
 
             // 화면 연출 참조는 선택: 비면 그 연출만 건너뛰고 여기서 한 번 알린다(개인 씬 부분 테스트용).
