@@ -111,6 +111,7 @@ namespace Game.Feedback
             EventManager.Fired += OnFired;
             EventManager.Misfired += OnMisfired;
             EventManager.EnemyHit += OnEnemyHit;
+            EventManager.CriticalHit += OnCriticalHit;
             EventManager.EnemyKilled += OnEnemyKilled;
             EventManager.EnemyReachedLine += OnEnemyReachedLine;
             EventManager.WaveStarted += OnWaveStarted;
@@ -125,6 +126,7 @@ namespace Game.Feedback
             EventManager.Fired -= OnFired;
             EventManager.Misfired -= OnMisfired;
             EventManager.EnemyHit -= OnEnemyHit;
+            EventManager.CriticalHit -= OnCriticalHit;
             EventManager.EnemyKilled -= OnEnemyKilled;
             EventManager.EnemyReachedLine -= OnEnemyReachedLine;
             EventManager.WaveStarted -= OnWaveStarted;
@@ -193,6 +195,16 @@ namespace Game.Feedback
             if (!killingBlow)
                 Play(SfxId.Hit);
             ShowDamagePopup(position, damage, killingBlow);
+        }
+
+        // 치명타(#45): 발사 때 포대 대기 위치에서 발행. 높인 Hit 소리 + 작은 셰이크 + 포대 위 "CRIT" 숫자.
+        /// <exception cref="ArgumentOutOfRangeException">damage &lt; 1(발행: FireController). EventManager가 로그로 남긴다</exception>
+        private void OnCriticalHit(Vector3 position, int damage)
+        {
+            Play(SfxId.Hit, _settings.CritSfxVolume, _settings.CritSfxPitch);
+            AddTrauma(_settings.CritTrauma);
+            if (_settings.DamagePopupEnabled && damagePopups != null)
+                damagePopups.ShowCritical(position, damage);
         }
 
         // 일반 처치는 연타라 셰이크를 작게, 히트스톱은 기본 끔(killHitStop 0). reward는 쓰지 않는다.
@@ -389,6 +401,7 @@ namespace Game.Feedback
             RequireNonNegative(_settings.LineHitTrauma, "lineHitTrauma");
             RequireNonNegative(_settings.BossWarningTrauma, "bossWarningTrauma");
             RequireNonNegative(_settings.BigMergeTrauma, "bigMergeTrauma");
+            RequireNonNegative(_settings.CritTrauma, "critTrauma");
 
             // 그리드 흔들림: Wiggle.Evaluate가 시간·왕복 횟수 0 이하를 예외로 막는다.
             RequireNonNegative(_settings.WiggleAmplitude, "wiggleAmplitude");
@@ -411,6 +424,12 @@ namespace Game.Feedback
             RequireFinite(_settings.PopupOffset.x, "popupOffset.x");
             RequireFinite(_settings.PopupOffset.y, "popupOffset.y");
             RequireNonNegative(_settings.PopupJitterX, "popupJitterX");
+            RequirePositive(_settings.CritPopupScale, "critPopupScale");
+            RequireNonNegative(_settings.CritPopupScale * _settings.PopupScale, "critPopupScale × popupScale");
+            RequireFinite(_settings.CritPopupOffset.x, "critPopupOffset.x");
+            RequireFinite(_settings.CritPopupOffset.y, "critPopupOffset.y");
+            RequirePositive(_settings.CritSfxPitch, "critSfxPitch");
+            RequireNonNegative(_settings.CritSfxVolume, "critSfxVolume");
 
             // 배경 스크롤: ScrollMath.Advance가 음수·NaN·무한대 거리를 예외로 막는다(매 프레임 터지기 전에 여기서).
             RequireNonNegative(_settings.ScrollSpeed, "scrollSpeed");

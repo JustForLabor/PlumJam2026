@@ -107,6 +107,22 @@ namespace Game.Feedback
         [Tooltip("처치 타격 숫자 크기 배율")]
         [Min(0.01f)] [SerializeField] private float popupKillScale = 1.3f;
 
+        [Header("치명타 (CriticalHit: 발사 때 포대 대기 위치)")]
+        [Tooltip("치명타 숫자 앞에 붙는 글자")]
+        [SerializeField] private string critPopupPrefix = "CRIT ";
+        [Tooltip("치명타 숫자 색")]
+        [SerializeField] private Color critPopupColor = new Color(1f, 0.35f, 0.2f, 1f);
+        [Tooltip("치명타 숫자 크기 배율(× popupScale)")]
+        [Min(0.01f)] [SerializeField] private float critPopupScale = 1.6f;
+        [Tooltip("포대 대기 위치에서 숫자 시작 위치까지(월드 유닛). 흩뜨림 없음")]
+        [SerializeField] private Vector2 critPopupOffset = new Vector2(0f, 0.8f);
+        [Tooltip("치명타 셰이크(진폭은 trauma²)")]
+        [Range(0f, 1f)] [SerializeField] private float critTrauma = 0.2f;
+        [Tooltip("치명타 효과음(Hit)을 높여 날카롭게: 피치")]
+        [Min(0.01f)] [SerializeField] private float critSfxPitch = 1.6f;
+        [Tooltip("치명타 효과음 음량 배율")]
+        [Min(0f)] [SerializeField] private float critSfxVolume = 1f;
+
         [Header("배경 스크롤")]
         [Tooltip("아래로 흐르는 속도(월드 유닛/초, scaled). 0 = 정지. 웨이브와 무관하게 고정(10/4: 화면 보고 결정)")]
         [Min(0f)] [SerializeField] private float scrollSpeed = 0.6f;
@@ -193,6 +209,14 @@ namespace Game.Feedback
         public Color PopupColor => popupColor;
         public Color PopupKillColor => popupKillColor;
         public float PopupKillScale => popupKillScale;
+
+        public string CritPopupPrefix => critPopupPrefix;
+        public Color CritPopupColor => critPopupColor;
+        public float CritPopupScale => critPopupScale;
+        public Vector2 CritPopupOffset => critPopupOffset;
+        public float CritTrauma => critTrauma;
+        public float CritSfxPitch => critSfxPitch;
+        public float CritSfxVolume => critSfxVolume;
 
         public float ScrollSpeed => scrollSpeed;
     }
