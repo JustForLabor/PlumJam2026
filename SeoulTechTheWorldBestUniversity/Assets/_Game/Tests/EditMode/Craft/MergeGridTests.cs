@@ -146,6 +146,36 @@ namespace Game.Tests.CraftTests
         }
 
         [Test]
+        public void MoveCount_SuccessfulMoveOnly_Increments()
+        {
+            MergeGrid grid = Grid("1 0");
+
+            bool blocked = grid.TryMove(Direction.Left);
+            grid.TryMove(Direction.Right);
+            grid.TryPlace(new Cell(0, 0), new TileData(1));
+            grid.TryTake(new Cell(0, 0), out _);
+            grid.Clear();
+
+            Assert.That(blocked, Is.False);
+            Assert.That(grid.MoveCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void MoveCount_InMergedAndChangedHandlers_AlreadyIncremented()
+        {
+            MergeGrid grid = Grid("1 1");
+            int atMerged = -1;
+            int atChanged = -1;
+            grid.Merged += (cell, level) => atMerged = grid.MoveCount;
+            grid.Changed += () => atChanged = grid.MoveCount;
+
+            grid.TryMove(Direction.Left);
+
+            Assert.That(atMerged, Is.EqualTo(1));
+            Assert.That(atChanged, Is.EqualTo(1));
+        }
+
+        [Test]
         public void TryMove_MaxLevelZero_MergesWithoutCap()
         {
             MergeGrid grid = Grid("20 20");
