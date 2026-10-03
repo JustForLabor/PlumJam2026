@@ -62,6 +62,8 @@ namespace Game.Combat
 
         private bool initialized;         // Awake 연결 검증을 통과해 cooldown·queue·pool을 만들었는지
         private bool carryOverEnabled;
+        private float critChance;          // RoundStarted 때 읽은 치명타 확률(CritChance 레벨 × 레벨당 확률, 10/4 T38)
+        private readonly System.Random critRandom = new System.Random();
         private bool playing;
         private int notifiedWaiting;      // 마지막으로 MissileQueueChanged에 실은 값
         private bool notifiedCanFireNow;  // 마지막으로 FireNowAvailabilityChanged에 실은 값
@@ -257,20 +259,24 @@ namespace Game.Combat
         }
 
         /// <summary>
-        /// 새 라운드: 이월 강화 레벨 읽기(음수면 아무것도 바꾸기 전에 예외) → 대기열 비움·미사일 전부 반환 →
-        /// 최소 간격 Restart(바로 발사 가능, 10/3 결정) → 이월 여부 캐시 →
+        /// 새 라운드: 이월·치명타·대기 칸 강화 레벨 읽기(음수면 아무것도 바꾸기 전에 예외) → 대기열 비움·대기 상한 설정(maxWaiting + 대기 칸 레벨)·미사일 전부 반환 →
+        /// 최소 간격 Restart(바로 발사 가능, 10/3 결정) → 이월 여부·치명타 확률 캐시 →
         /// 초기값 2종(MissileQueueChanged(0)·FireNowAvailabilityChanged(true))을 변화와 무관하게 재발행.
         /// UI는 RoundStarted를 구독하지 않고 이 2종으로 초기화한다. RoundStarted 다음에 StateChanged(→Playing)가 온다.
         /// </summary>
-        /// <exception cref="InvalidOperationException">IUpgradeQuery.GetLevel(CarryOver)가 음수</exception>
+        /// <exception cref="InvalidOperationException">IUpgradeQuery.GetLevel(CarryOver·CritChance·WaitingSlots)가 음수</exception>
         private void OnRoundStarted()
         {
             bool carryOver = ReadCarryOverEnabled();
+            float crit = ReadCritChance();
+            int capacity = ReadWaitingCapacity();
 
             queue.Clear();
+            queue.Capacity = capacity;
             ReleaseAllMissiles();
             cooldown.Restart();
             carryOverEnabled = carryOver;
+            critChance = crit;
 
             notifiedWaiting = queue.Count;
             notifiedCanFireNow = cooldown.CanFireNow;
@@ -290,6 +296,29 @@ namespace Game.Combat
             return config.CarryOverByDefault || level > 0;
         }
 
+        // 치명타 확률 = CritChance 강화 레벨 × CombatConfig.critChancePerLevel(10/4 T38). upgrades를 비웠으면 0.
+        private float ReadCritChance()
+        {
+            int level = upgradeQuery != null ? upgradeQuery.GetLevel(UpgradeId.CritChance) : 0;
+            if (level < 0)
+                throw new InvalidOperationException(
+                    $"[Combat] IUpgradeQuery.GetLevel(CritChance)가 {level}입니다. 강화 레벨은 0 이상이어야 합니다(구매하지 않았으면 0). " +
+                    "FireController의 upgrades에 연결한 구현(MetaService)을 확인하세요.");
+            return CritRule.ChanceAt(level, config.CritChancePerLevel);
+        }
+
+        // 대기 미사일 상한 = maxWaiting + WaitingSlots 강화 레벨 × waitingSlotsPerLevel(10/4 T38). upgrades를 비웠으면 maxWaiting 그대로.
+        // 포대는 대기 수(WaitingMissiles)로 슬롯·"+N"을 그리므로 상한이 늘어도 따로 할 일이 없다.
+        private int ReadWaitingCapacity()
+        {
+            int level = upgradeQuery != null ? upgradeQuery.GetLevel(UpgradeId.WaitingSlots) : 0;
+            if (level < 0)
+                throw new InvalidOperationException(
+                    $"[Combat] IUpgradeQuery.GetLevel(WaitingSlots)가 {level}입니다. 강화 레벨은 0 이상이어야 합니다(구매하지 않았으면 0). " +
+                    "FireController의 upgrades에 연결한 구현(MetaService)을 확인하세요.");
+            return WaitingSlots.CapacityAt(config.MaxWaiting, level, config.WaitingSlotsPerLevel);
+        }
+
         // UI 발사 버튼(발사의 유일한 경로). Playing이 아니거나 최소 간격이 안 지났으면 무시한다.
         private void OnFireNowRequested()
         {
@@ -300,7 +329,8 @@ namespace Game.Combat
         /// <summary>
         /// 발사 1회. 최소 간격은 호출 전에 이미 Reset됐다(TryFireNow).
         /// 탄약 소모 성공 → 위력 → 대기열(가득 차면 큰 쪽만 남음) / 실패 → 불발.
-        /// 발행 순서: Fired 또는 Misfired → (MissileDiscarded) → MissileQueueChanged(바뀐 때만) → FireNowAvailabilityChanged(바뀐 때만).
+        /// 치명타(10/4 T38): 위력이 정해진 뒤 미사일 1발마다 CritRule로 판정해 배율을 곱한다(명중·이월 규칙은 그대로).
+        /// 발행 순서: Fired 또는 Misfired → (CriticalHit) → (MissileDiscarded) → MissileQueueChanged(바뀐 때만) → FireNowAvailabilityChanged(바뀐 때만).
         /// </summary>
         /// <exception cref="InvalidOperationException">IPowerFormula.PowerOf가 1 미만을 돌려줌(IPowerFormula 계약 위반)</exception>
         private void Fire()
@@ -313,8 +343,11 @@ namespace Game.Combat
                     throw new InvalidOperationException(
                         $"[Combat] IPowerFormula.PowerOf({level})가 {power}를 돌려줬습니다. level ≥ 1이면 1 이상이어야 합니다(IPowerFormula 계약). " +
                         "FireController의 powerFormula에 연결한 구현을 확인하세요.");
+                bool critical = CritRule.Roll(critChance, critRandom);
+                if (critical) power = CritRule.Apply(power, config.CritMultiplier);
                 queue.TryEnqueue(power, out int discarded);
                 EventManager.RaiseFired(power, level);
+                if (critical) EventManager.RaiseCriticalHit(WaitingPosition, power);
                 if (discarded > 0) EventManager.RaiseMissileDiscarded(discarded);
             }
             else

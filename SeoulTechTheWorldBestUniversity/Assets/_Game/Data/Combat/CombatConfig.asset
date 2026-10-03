@@ -12,15 +12,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6bb1c313ffb042fb8ce472111da972a8, type: 3}
   m_Name: CombatConfig
   m_EditorClassIdentifier: 
-  minManualInterval: 0.3
+  minManualInterval: 1
   launchInterval: 0.1
   maxWaiting: 1
+  waitingSlotsPerLevel: 1
   waitingOffset: {x: 0, y: 0.6}
   waitingSlotSpacing: 0.35
   missileSpeedRatioPerSec: 1.5
   missileTurnDegPerSec: 720
   arriveDistance: 0.3
-  baseDamage: 1
+  baseDamage: 2
   baseDamagePerUpgradeLevel: 1
   multiplierByLevel: 01000000020000000400000008000000100000002000000040000000
   carryOverByDefault: 1
+  critChancePerLevel: 0.05
+  critMultiplier: 2

@@ -5,9 +5,9 @@ using UnityEngine;
 namespace Game.Craft
 {
     /// <summary>
-    /// 블록 1개 표시. 숫자 = IPowerFormula.PowerOf(Level)의 약식 표기(NumberFormat.Compact), 색은 레벨별.
+    /// 블록 1개 표시. 숫자 = IPowerFormula.PowerOf(Level)의 약식 표기(NumberFormat.Compact), 색은 실제 표시 숫자별.
     /// 이동·생성·병합 연출(병합 팝 + 숫자 펀치)은 스스로 진행한다(scaled 시간이라 일시정지·히트스톱 때 함께 멈춤). 풀은 CraftGridView가 소유.
-    /// 장전 강조(SetLoaded): 다음 발사로 소모될 블록은 바탕을 T05 TileLoaded로 바꾸고 숫자를 밝게 한다. 어느 블록인지는 CraftGridView가 정한다.
+    /// 장전(SetLoaded) 때도 숫자별 색을 유지하고 하단 표식으로 강조한다. 대상은 CraftGridView가 정한다.
     /// </summary>
     public sealed class TileView : MonoBehaviour
     {
@@ -34,6 +34,8 @@ namespace Game.Craft
         [SerializeField] private Color loadedBodyColor = Color.white;
         [Tooltip("장전 블록 숫자 색. 기본 = T05 글자색 #F4F2ED(어두운 빨강 바탕 위)")]
         [SerializeField] private Color loadedLabelColor = new Color(0.957f, 0.949f, 0.929f);
+        [Tooltip("다음 발사 블록 하단의 표식. 바탕색과 대비되는 색으로 표시하며 테두리는 사용하지 않는다")]
+        [SerializeField] private SpriteRenderer loadedMarker;
 
         private IPowerFormula _formula;
         private TileData _tile;
@@ -98,12 +100,14 @@ namespace Game.Craft
             _formula = formula;
             if (isActiveAndEnabled && _formula != null)
                 _formula.Changed += OnFormulaChanged;
+            if (isActiveAndEnabled) OnFormulaChanged();
         }
 
         private void OnEnable()
         {
             if (_formula != null)
                 _formula.Changed += OnFormulaChanged;
+            if (body != null) OnFormulaChanged();
         }
 
         private void OnDisable()
@@ -113,19 +117,16 @@ namespace Game.Craft
             StopAnimations();
         }
 
-        /// <summary>숫자 = formula.PowerOf(Level)의 약식 표기, 색은 레벨별(장전 강조 중이면 장전 모습 유지).</summary>
+        /// <summary>숫자 = formula.PowerOf(Level)의 약식 표기, 색은 실제 숫자별. 빈 칸이면 장전 표식도 숨긴다.</summary>
         public void SetTile(TileData tile)
         {
             _tile = tile;
-            if (tile.IsEmpty)
-                return;
-
             ApplyLook();
             RefreshLabel();
         }
 
         /// <summary>
-        /// 장전 강조 켜기·끄기. 켜면 바탕 = loadedSprite·loadedBodyColor, 숫자 = loadedLabelColor. 끄면 원래 바탕·레벨 색·숫자 색.
+        /// 장전 상태를 갱신하며 숫자별 바탕색은 유지한다. 하단 표식으로 다음 발사 대상을 강조한다.
         /// 어느 블록을 켤지는 CraftGridView가 AmmoProvider의 장전 칸으로 정하고, 풀에 돌려줄 때 끈다(비활성만으로는 끄지 않음).
         /// </summary>
         public void SetLoaded(bool loaded)
@@ -246,9 +247,22 @@ namespace Game.Craft
                 label.transform.localScale = _labelBaseScale;
         }
 
-        /// <summary>바탕·숫자 색을 장전 여부와 레벨에 맞춘다.</summary>
+        /// <summary>바탕·숫자 색은 실제 표시 값을 따른다.</summary>
         private void ApplyLook()
         {
+            if (loadedMarker != null) loadedMarker.enabled = _loaded && !_tile.IsEmpty;
+            int number = _formula != null && !_tile.IsEmpty ? _formula.PowerOf(_tile.Level) : 0;
+            if (number > 0)
+            {
+                int rgb = TilePalette.RgbFor(number);
+                body.sprite = _baseSprite;
+                body.color = new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb,255);
+                Color contrast = TilePalette.UseDarkText(rgb) ? new Color32(12,12,12,255) : new Color32(244,242,237,255);
+                if (label != null) label.color = contrast;
+                if (loadedMarker != null) loadedMarker.color = contrast;
+                return;
+            }
+            // 공식에 연결되기 전의 이전 프리팹도 표시할 수 있게 기존 설정은 보존한다.
             if (_loaded)
             {
                 body.sprite = loadedSprite;
@@ -264,10 +278,11 @@ namespace Game.Craft
 
             if (label != null)
                 label.color = _loaded ? loadedLabelColor : _baseLabelColor;
+            if (loadedMarker != null) loadedMarker.color = _loaded ? loadedLabelColor : _baseLabelColor;
         }
 
         // IPowerFormula.Changed는 발행 쪽(PowerFormula)이 EventManager.Invoke로 핸들러를 격리한다.
-        private void OnFormulaChanged() => RefreshLabel();
+        private void OnFormulaChanged() { ApplyLook(); RefreshLabel(); }
 
         private void RefreshLabel()
         {
