@@ -14,9 +14,9 @@ namespace Game.Core
         public static event Action<bool> FireNowAvailabilityChanged;
         public static void RaiseFireNowAvailabilityChanged(bool canFire) => Invoke(FireNowAvailabilityChanged, canFire);
 
-        /// <summary>탄약 소모 성공. power = IPowerFormula.PowerOf(level).</summary>
-        public static event Action<int> Fired;
-        public static void RaiseFired(int power) => Invoke(Fired, power);
+        /// <summary>탄약 소모 성공. power = IPowerFormula.PowerOf(level), level = 소모한 블록 레벨.</summary>
+        public static event Action<int, int> Fired;
+        public static void RaiseFired(int power, int level) => Invoke(Fired, power, level);
 
         /// <summary>빈 그리드라 불발. 흔들림·효과음은 Feedback(B)이 구독.</summary>
         public static event Action Misfired;
