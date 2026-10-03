@@ -56,11 +56,6 @@ namespace Game.Craft
         [Tooltip("켜면 StateChanged 없이 Playing으로 취급하고 Start에서 라운드를 시작한다. 통합 씬에서는 끈다.")]
         [SerializeField] private bool standalonePlay;
 
-        // 상점 업그레이드 ID. A가 Core UpgradeId에 GridSize = 5·RefillCount = 6을 추가하면 이름으로 바꾼다(요청 중).
-        // 그 전에는 MetaService가 모르는 ID라 레벨 0을 돌려주므로 기본 4×4·리필 2로 동작한다.
-        private const UpgradeId GridSizeUpgrade = (UpgradeId)5;
-        private const UpgradeId RefillCountUpgrade = (UpgradeId)6;
-
         private IPowerFormula _formula;
         private BoardRules _baseBoard;
         private SpawnRules _baseSpawn;
@@ -375,8 +370,8 @@ namespace Game.Craft
         private void ApplyUpgrades()
         {
             IUpgradeQuery query = upgrades.Value;
-            int gridLevel = query != null ? query.GetLevel(GridSizeUpgrade) : 0;
-            int refillLevel = query != null ? query.GetLevel(RefillCountUpgrade) : 0;
+            int gridLevel = query != null ? query.GetLevel(UpgradeId.GridSize) : 0;
+            int refillLevel = query != null ? query.GetLevel(UpgradeId.RefillCount) : 0;
 
             BoardRules board = CraftUpgradeRules.BoardAt(_baseBoard, gridLevel);
             int refill = CraftUpgradeRules.RefillAt(_baseSpawn.EmptyRefillCount, refillLevel);
