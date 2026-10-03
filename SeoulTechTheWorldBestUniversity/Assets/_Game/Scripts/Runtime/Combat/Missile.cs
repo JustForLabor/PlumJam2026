@@ -54,20 +54,24 @@ namespace Game.Combat
         }
 
         /// <summary>
-        /// 한 프레임 구동. FireController만 부른다. false = 끝났으니 풀에 반환해 달라는 뜻(출격 전에도 false).
+        /// 한 프레임 구동. FireController만 Launch 뒤 풀에 돌려주기 전까지 부른다. false = 끝났으니 풀에 반환해 달라는 뜻.
         /// dt = 0(히트스톱·일시정지)이면 아무것도 하지 않고 true(이동·재지정·피격 없음, 10/3 결정).
         /// </summary>
         /// <param name="dt">경과 시간(초). scaled dt</param>
         /// <exception cref="ArgumentOutOfRangeException">dt가 0 미만이거나 NaN·무한대</exception>
         /// <exception cref="InvalidOperationException">
-        /// 전장 높이(IPlayfield.BattlefieldWorld.height)가 0 이하·NaN·무한대, 또는 살아 있는 목표의 ReceiveHit 결과 Damage가 1 미만(ITarget 계약 위반)
+        /// 출격(Launch) 전이거나 풀에 반환된 뒤에 불림(호출 순서 버그), 전장 높이(IPlayfield.BattlefieldWorld.height)가 0 이하·NaN·무한대,
+        /// 또는 살아 있는 목표의 ReceiveHit 결과 Damage가 1 미만(ITarget 계약 위반)
         /// </exception>
         public bool Step(float dt)
         {
             if (!(dt >= 0f) || float.IsInfinity(dt))
                 throw new ArgumentOutOfRangeException(nameof(dt), dt,
                     "[Combat] Missile.Step의 dt는 0 이상의 유한한 값이어야 합니다. FireController가 Time.deltaTime을 그대로 넘기는지 확인하세요.");
-            if (host == null) return false;
+            if (host == null)
+                throw new InvalidOperationException(
+                    $"[Combat] 출격(Launch) 전이거나 풀에 반환된 Missile {name}의 Step이 불렸습니다. " +
+                    "FireController가 Launch한 미사일만 날아가는 목록에 넣고, 목록에서 뺀 뒤에 풀에 반환하는지 확인하세요.");
             if (dt == 0f) return true;
 
             // ①

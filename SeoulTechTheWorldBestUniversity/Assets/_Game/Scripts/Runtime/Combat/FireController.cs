@@ -292,9 +292,10 @@ namespace Game.Combat
 
             Vector3 from = WaitingPosition;
             Missile missile = pool.Get(from, Quaternion.identity);
-            // Launch보다 먼저 목록에 넣는다. Launch가 실패해도 다음 Step이 false를 돌려 풀에 반환된다.
-            flying.Add(missile);
+            // Launch한 미사일만 목록에 넣는다(Missile.Step은 출격 전 호출을 예외로 막는다).
+            // power는 대기열이 1 이상으로 보장하고 host = this라 Launch 인자는 항상 유효하다.
             missile.Launch(this, power, from);
+            flying.Add(missile);
             NotifyQueueIfChanged();
         }
 
