@@ -38,12 +38,19 @@ public static class VerifyT11
             Require(registry.TryGetFrontmost(out target) && ReferenceEquals(target, second), "dead removed");
             second.Step(1f / data.SpeedRatioPerSec); Require(events[2] == "line:1", "line reached");
             above.Despawn(); Require(events.Count == 3 && registry.Alive.Count == 0, "despawn silent");
+            var lifeIds = new Dictionary<Enemy,int> { [above]=above.SpawnId, [first]=first.SpawnId, [second]=second.SpawnId };
             pool.ReleaseAll();
-            var reused = Spawn(0,6); Require(reused.Hp == data.Hp && reused.IsAlive, "pooled reset");
+            foreach (var pair in lifeIds) Require(pair.Key.SpawnId == pair.Value, "pool release preserves life number");
+            var reused = pool.Get(); int previousLife = lifeIds[reused];
+            Require(!reused.IsAlive && reused.SpawnId == previousLife, "get before init is inactive and preserves life number");
+            reused.Init(data, field, new Vector3(0,6)); registry.Register(reused);
+            Require(reused.SpawnId == previousLife + 1, "init increments reused life number");
+            Require(reused.Hp == data.Hp && reused.IsAlive, "pooled reset");
             reused.Step(0.25f / data.SpeedRatioPerSec); float oldY = reused.Position.y;
             field.Bounds = new Rect(-10,-10,20,20); field.Line = -10; reused.Step(0f);
             Require(Mathf.Approximately(reused.Position.y, oldY * 2f), "layout fraction and outside offset preserved");
-            return new { success = true, checks = 10, frame = Time.frameCount };
+            reused.ReceiveHit(1); Require(reused.IsAlive && reused.SpawnId == previousLife + 1, "life number stable during movement and nonfatal hit");
+            return new { success = true, checks = 14, frame = Time.frameCount };
         }
         finally
         {

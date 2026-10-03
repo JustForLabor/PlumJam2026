@@ -2,7 +2,7 @@ using Game.Core;
 
 namespace Game.Enemies
 {
-    public enum EnemyExit { Killed, ReachedLine, Despawned }
+    public enum EnemyExit { Killed = 0, ReachedLine = 1, Despawned = 2 }
     public interface IEnemyHook
     {
         void OnSpawned(Enemy enemy);

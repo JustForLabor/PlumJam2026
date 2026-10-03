@@ -2,7 +2,8 @@ using System;
 
 namespace Game.Enemies
 {
-    public enum ContactPoint { Pivot, BottomEdge, TopEdge }
+    // Serialized values must stay fixed; use new numbers for new entries.
+    public enum ContactPoint { Pivot = 0, BottomEdge = 1, TopEdge = 2 }
     public interface ILineContactRule { bool HasReached(float pivotY, float halfHeight, float defenseLineY); }
     public sealed class PointContactRule : ILineContactRule
     {

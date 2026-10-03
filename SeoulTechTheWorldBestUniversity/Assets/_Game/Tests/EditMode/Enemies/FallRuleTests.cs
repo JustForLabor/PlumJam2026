@@ -5,6 +5,12 @@ namespace Game.Enemies.Tests
 {
     public sealed class FallRuleTests
     {
+        [TestCase(ContactPoint.Pivot, 0)]
+        [TestCase(ContactPoint.BottomEdge, 1)]
+        [TestCase(ContactPoint.TopEdge, 2)]
+        public void ContactPoint_SerializedValue_StaysFixed(ContactPoint point, int expected)
+            => Assert.That((int)point, Is.EqualTo(expected));
+
         [Test] public void ZeroDt_KeepsProgress() => Assert.That(FallRule.Advance(0.3f, 0.08f, 0f), Is.EqualTo(0.3f));
         [Test] public void DifferentDistances_ReachLineAtSameTime()
         {
