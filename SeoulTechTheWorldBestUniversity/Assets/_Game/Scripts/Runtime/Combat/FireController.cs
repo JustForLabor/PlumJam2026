@@ -285,8 +285,8 @@ namespace Game.Combat
         /// <summary>
         /// 새 라운드: 이월 강화 레벨 읽기(음수면 아무것도 바꾸기 전에 예외) → 대기열 비움·미사일 전부 반환 → 간격 복원 →
         /// 타이머 Restart(바로 즉시 발사 가능, 10/3 결정) → 이월 여부 캐시 →
-        /// 초기값 3종(FireTimerReset·MissileQueueChanged(0)·FireNowAvailabilityChanged(true))을 변화와 무관하게 재발행.
-        /// UI는 RoundStarted를 구독하지 않고 이 3종으로 초기화한다. RoundStarted 다음에 StateChanged(→Playing)가 온다.
+        /// 초기값 2종(MissileQueueChanged(0)·FireNowAvailabilityChanged(true))을 변화와 무관하게 재발행.
+        /// UI는 RoundStarted를 구독하지 않고 이 2종으로 초기화한다. RoundStarted 다음에 StateChanged(→Playing)가 온다.
         /// </summary>
         /// <exception cref="InvalidOperationException">IUpgradeQuery.GetLevel(CarryOver)가 음수</exception>
         private void OnRoundStarted()
@@ -301,7 +301,6 @@ namespace Game.Combat
 
             notifiedWaiting = queue.Count;
             notifiedCanFireNow = timer.CanFireNow;
-            EventManager.RaiseFireTimerReset(timer.Interval);
             EventManager.RaiseMissileQueueChanged(notifiedWaiting);
             EventManager.RaiseFireNowAvailabilityChanged(notifiedCanFireNow);
         }
@@ -328,7 +327,7 @@ namespace Game.Combat
         /// <summary>
         /// 발사 1회. 타이머는 호출 전에 이미 Reset됐다(Tick 만료 또는 TryFireNow).
         /// 탄약 소모 성공 → 위력 → 대기열(가득 차면 큰 쪽만 남음) / 실패 → 불발.
-        /// 발행 순서: Fired 또는 Misfired → (MissileDiscarded) → FireTimerReset → MissileQueueChanged(바뀐 때만) → FireNowAvailabilityChanged(바뀐 때만).
+        /// 발행 순서: Fired 또는 Misfired → (MissileDiscarded) → MissileQueueChanged(바뀐 때만) → FireNowAvailabilityChanged(바뀐 때만).
         /// </summary>
         /// <exception cref="InvalidOperationException">IPowerFormula.PowerOf가 1 미만을 돌려줌(IPowerFormula 계약 위반)</exception>
         private void Fire()
@@ -350,7 +349,6 @@ namespace Game.Combat
                 EventManager.RaiseMisfired();
             }
 
-            EventManager.RaiseFireTimerReset(timer.Interval);
             NotifyQueueIfChanged();
             NotifyFireNowIfChanged();
         }
