@@ -11,7 +11,7 @@ namespace Game.Combat
     {
         [Header("발사")]
         [Tooltip("발사 버튼 최소 간격(초). 마지막 발사·불발 뒤 이만큼 지나야 다시 발사 가능(연타 방지). 0 = 제한 없음.")]
-        [SerializeField] private float minManualInterval = 0.3f;
+        [SerializeField] private float minManualInterval = 1f;
 
         [Header("대기·출격")]
         [Tooltip("대기 미사일이 차례로 출격하는 간격(초).")]
