@@ -1,0 +1,101 @@
+using System;
+using System.Collections.Generic;
+using Game.Core;
+
+namespace Game.Meta
+{
+    public enum PurchaseFailure { None = 0, UnknownUpgrade = 1, MaxLevel = 2, NotEnoughCurrency = 3 }
+
+    public sealed class MetaProgress : IUpgradeQuery
+    {
+        private readonly MetaRules rules;
+        private readonly Dictionary<UpgradeId, int> levels = new Dictionary<UpgradeId, int>();
+        public int Currency { get; private set; }
+        public bool TutorialSeen { get; private set; }
+        public bool IsDirty { get; private set; }
+        public event Action<int> CurrencyChanged;
+        public event Action UpgradesChanged;
+
+        public MetaProgress(MetaRules rules, SaveData save = null)
+        {
+            this.rules = rules ?? throw new ArgumentException("메타 규칙이 필요합니다.", nameof(rules));
+            if (save == null) return;
+            var copy = Copy(save);
+            if (!SaveDataRules.IsSupportedVersion(copy.Version))
+                throw new ArgumentException("지원하지 않는 저장 버전입니다.", nameof(save));
+            IsDirty = SaveDataRules.Sanitize(copy, rules) > 0;
+            Currency = copy.Currency;
+            TutorialSeen = copy.TutorialSeen;
+            foreach (var entry in copy.Upgrades) levels.Add((UpgradeId)Enum.Parse(typeof(UpgradeId), entry.Id), entry.Level);
+        }
+
+        private static SaveData Copy(SaveData source)
+        {
+            var result = new SaveData { Version = source.Version, Currency = source.Currency, TutorialSeen = source.TutorialSeen,
+                Upgrades = source.Upgrades == null ? null : new List<UpgradeEntry>() };
+            if (source.Upgrades != null)
+                foreach (var entry in source.Upgrades)
+                    result.Upgrades.Add(entry == null ? null : new UpgradeEntry { Id = entry.Id, Level = entry.Level });
+            return result;
+        }
+
+        public int GetLevel(UpgradeId id) => rules.TryGetRule(id, out _) && levels.TryGetValue(id, out int level) ? level : 0;
+        public int GetMaxLevel(UpgradeId id) => rules.GetMaxLevel(id);
+        public bool IsMaxLevel(UpgradeId id) => GetLevel(id) >= GetMaxLevel(id);
+        public bool TryGetNextCost(UpgradeId id, out int cost)
+        {
+            cost = 0;
+            if (!rules.TryGetRule(id, out var rule) || IsMaxLevel(id)) return false;
+            cost = rule.CostFor(GetLevel(id));
+            return true;
+        }
+
+        public bool TryPurchase(UpgradeId id, out PurchaseFailure failure)
+        {
+            if (!rules.TryGetRule(id, out _)) { failure = PurchaseFailure.UnknownUpgrade; return false; }
+            if (!TryGetNextCost(id, out int cost)) { failure = PurchaseFailure.MaxLevel; return false; }
+            if (Currency < cost) { failure = PurchaseFailure.NotEnoughCurrency; return false; }
+            Currency -= cost;
+            levels[id] = GetLevel(id) + 1;
+            IsDirty = true;
+            failure = PurchaseFailure.None;
+            CurrencyChanged?.Invoke(Currency);
+            UpgradesChanged?.Invoke();
+            return true;
+        }
+
+        public void AddCurrency(int amount)
+        {
+            if (amount < 0) throw new ArgumentException("적립할 재화는 0 이상이어야 합니다.", nameof(amount));
+            if (amount == 0) return;
+            Currency = (int)Math.Min(int.MaxValue, (long)Currency + amount);
+            IsDirty = true;
+            CurrencyChanged?.Invoke(Currency);
+        }
+
+        public void MarkTutorialSeen()
+        {
+            if (TutorialSeen) return;
+            TutorialSeen = true;
+            IsDirty = true;
+        }
+
+        public SaveData ToSaveData()
+        {
+            var result = new SaveData { Currency = Currency, TutorialSeen = TutorialSeen };
+            foreach (var rule in rules.Rules) result.Upgrades.Add(new UpgradeEntry { Id = rule.Id.ToString(), Level = GetLevel(rule.Id) });
+            return result;
+        }
+
+        public void MarkSaved() => IsDirty = false;
+        public void ResetAll()
+        {
+            Currency = 0;
+            levels.Clear();
+            TutorialSeen = false;
+            IsDirty = true;
+            CurrencyChanged?.Invoke(Currency);
+            UpgradesChanged?.Invoke();
+        }
+    }
+}

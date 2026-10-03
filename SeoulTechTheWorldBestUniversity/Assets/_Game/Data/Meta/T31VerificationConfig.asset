@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45245053380bf004a844dcd47078089d, type: 3}
+  m_Name: T31VerificationConfig
+  m_EditorClassIdentifier: 
+  upgrades:
+  - id: 0
+    maxLevel: 2
+    costs: 0a00000014000000
+    displayName: BaseDamage
+    description: "\uAC1C\uC778 \uC52C \uAC80\uC99D\uC6A9 \uC784\uC2DC\uAC12"
+    icon: {fileID: 0}
+  - id: 2
+    maxLevel: 1
+    costs: 0f000000
+    displayName: MaxHp
+    description: "\uAC1C\uC778 \uC52C \uAC80\uC99D\uC6A9 \uC784\uC2DC\uAC12"
+    icon: {fileID: 0}
+  - id: 3
+    maxLevel: 0
+    costs: 
+    displayName: SkillArea
+    description: "\uAC1C\uC778 \uC52C \uAC80\uC99D\uC6A9 \uC784\uC2DC\uAC12"
+    icon: {fileID: 0}
+  - id: 4
+    maxLevel: 0
+    costs: 
+    displayName: SkillPierce
+    description: "\uAC1C\uC778 \uC52C \uAC80\uC99D\uC6A9 \uC784\uC2DC\uAC12"
+    icon: {fileID: 0}
