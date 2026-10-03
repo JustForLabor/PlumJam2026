@@ -9,7 +9,7 @@ namespace Game.Combat
     /// T09: 발사 흐름 ①~③(타이머·즉시 발사 → 탄약 소모 → 대기열·발사 이벤트)과 라운드 시작·메뉴 진입 초기화.
     /// 출격(④: LaunchQueue.Tick으로 꺼내 미사일 발사)과 미사일(⑤)·풀(missilePrefab·poolRoot)은
     /// C의 IPoolable·ComponentPool이 main에 들어온 뒤 T12에서 채운다. 그 전까지 미사일은 포대 위 대기 자리에 쌓이기만 한다.
-    /// Playing일 때만 구동한다. Playing 여부는 StateChanged로 캐시하고 GameManager를 폴링하지 않는다.
+    /// Playing일 때만 구동한다. Playing 여부는 StateChanged로 캐시하고, 켜질 때만 GameManager.Instance.State를 한 번 읽는다(폴링하지 않음).
     /// </summary>
     public sealed class FireController : MonoBehaviour
     {
@@ -117,6 +117,10 @@ namespace Game.Combat
             EventManager.StateChanged += OnStateChanged;
             EventManager.RoundStarted += OnRoundStarted;
             EventManager.FireNowRequested += OnFireNowRequested;
+            // 게임 도중 다시 켜지면 꺼져 있던 동안의 StateChanged를 못 받았으므로 현재 상태를 한 번 읽는다(10/3 결정).
+            // 씬 시작 때는 GameManager가 아직 Boot라 false이고 이후 StateChanged로 갱신된다. GameManager가 없는 개인 씬은 멈춰 있다.
+            GameManager manager = GameManager.Instance;
+            playing = manager != null && manager.State == GameState.Playing;
         }
 
         private void OnDisable()
@@ -124,7 +128,7 @@ namespace Game.Combat
             EventManager.StateChanged -= OnStateChanged;
             EventManager.RoundStarted -= OnRoundStarted;
             EventManager.FireNowRequested -= OnFireNowRequested;
-            // 꺼져 있는 동안의 상태 변화는 받지 못하므로, 다시 켜지면 다음 StateChanged(→Playing)까지 멈춰 있는다.
+            // 꺼져 있는 동안은 구동하지 않는다. 다시 켜지면 OnEnable에서 현재 상태를 읽는다.
             playing = false;
         }
 
