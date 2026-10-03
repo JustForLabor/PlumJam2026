@@ -34,8 +34,6 @@ namespace Game.Craft
         [SerializeField] private Color loadedBodyColor = Color.white;
         [Tooltip("장전 블록 숫자 색. 기본 = T05 글자색 #F4F2ED(어두운 빨강 바탕 위)")]
         [SerializeField] private Color loadedLabelColor = new Color(0.957f, 0.949f, 0.929f);
-        [Tooltip("장전 상태의 테두리. 바탕색은 숫자별 색을 유지한다")]
-        [SerializeField] private SpriteRenderer loadedOutline;
 
         private IPowerFormula _formula;
         private TileData _tile;
@@ -253,9 +251,6 @@ namespace Game.Craft
         /// <summary>바탕·숫자 색은 실제 표시 값, 독립 테두리는 장전 여부에 맞춘다.</summary>
         private void ApplyLook()
         {
-            if (loadedOutline != null)
-                loadedOutline.enabled = _loaded && !_tile.IsEmpty;
-
             int number = _formula != null && !_tile.IsEmpty ? _formula.PowerOf(_tile.Level) : 0;
             if (number > 0)
             {
@@ -266,7 +261,7 @@ namespace Game.Craft
                 return;
             }
             // 공식에 연결되기 전의 이전 프리팹도 표시할 수 있게 기존 설정은 보존한다.
-            if (_loaded && loadedOutline == null)
+            if (_loaded)
             {
                 body.sprite = loadedSprite;
                 body.color = loadedBodyColor;

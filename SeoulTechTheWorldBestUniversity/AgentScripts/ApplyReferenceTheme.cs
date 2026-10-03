@@ -28,15 +28,7 @@ public static class ApplyReferenceTheme
             var label = root.GetComponentInChildren<TextMeshPro>(true);
             label.font = theme.DisplayFont; label.fontSharedMaterial = theme.DisplayFont.material;
             var child = root.transform.Find("LoadedOutline");
-            if (child == null) { child = new GameObject("LoadedOutline").transform; child.SetParent(root.transform, false); }
-            var outline = child.GetComponent<SpriteRenderer>();
-            if (outline == null) outline = child.gameObject.AddComponent<SpriteRenderer>();
-            outline.sprite = Sprite("TileFrame"); outline.drawMode = body.drawMode;
-            outline.size = body.size * 1.07f; outline.color = Color.white;
-            outline.sortingLayerID = body.sortingLayerID; outline.sortingOrder = body.sortingOrder + 2;
-            outline.enabled = false;
-            var s = new SerializedObject(root.GetComponent<TileView>());
-            s.FindProperty("loadedOutline").objectReferenceValue = outline; s.ApplyModifiedPropertiesWithoutUndo();
+            if (child != null) UnityEngine.Object.DestroyImmediate(child.gameObject);
         });
         Edit("Assets/_Game/Prefabs/Craft/CraftGrid.prefab", root =>
         {

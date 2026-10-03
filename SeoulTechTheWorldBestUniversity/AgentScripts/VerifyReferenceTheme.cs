@@ -30,17 +30,17 @@ public static class VerifyReferenceTheme
         {
             var view = go.GetComponent<TileView>(); var body = go.GetComponent<SpriteRenderer>();
             var text = go.GetComponentInChildren<TMP_Text>();
-            var outline = go.transform.Find("LoadedOutline").GetComponent<SpriteRenderer>();
+            Check(go.transform.Find("LoadedOutline") == null, "loaded border removed");
             var formula = new Formula(); view.Bind(formula);
             view.SetTile(new TileData(2)); Check(text.text == "2" && body.color == Expected(2), "level 2 number + color");
             view.SetTile(new TileData(3)); Check(text.text == "4" && body.color == Expected(4), "merge changes number + color");
-            view.SetLoaded(true); Check(outline.enabled && body.color == Expected(4), "loaded outline preserves value color");
-            formula.SetBase(2); Check(text.text == "8" && body.color == Expected(8) && outline.enabled, "formula change updates loaded tile");
+            view.SetLoaded(true); Check(body.color == Expected(4), "loaded tile preserves value color");
+            formula.SetBase(2); Check(text.text == "8" && body.color == Expected(8), "formula change updates loaded tile");
             Check(text.color.r < .1f, "bright tile uses dark digits");
             formula.SetBase(3); Check(text.text == "12" && body.color == Expected(12), "non power-of-two upgrade color");
             go.SetActive(false); formula.SetBase(4); go.SetActive(true);
-            Check(text.text == "16" && body.color == Expected(16) && outline.enabled, "reenable refreshes cached number + color");
-            view.SetLoaded(false); Check(!outline.enabled && body.color == Expected(16), "unload preserves value color");
+            Check(text.text == "16" && body.color == Expected(16), "reenable refreshes cached number + color");
+            view.SetLoaded(false); Check(body.color == Expected(16), "unload preserves value color");
             view.Bind(new Formula()); Check(text.text == "4" && body.color == Expected(4), "rebind refreshes visible tile");
             formula.SetBase(5); Check(text.text == "4" && body.color == Expected(4), "old formula unsubscribed");
             return new { success = true, checks = 10 };
