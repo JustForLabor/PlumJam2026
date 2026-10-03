@@ -47,6 +47,6 @@ unity command run_script --format json -- --file AgentScripts/VerifyT05Art.cs
 
 출처·라이선스·원본 SHA256은 [ASSET-LICENSES.md](ASSET-LICENSES.md)를 참고하세요.
 
-라이선스 고지는 `Assets/StreamingAssets/Legal`에서 배포물에 포함합니다. 게임 내 고지 버튼·열람 화면은 제공하지 않습니다. 폰트 파생본 이름은 Reserved Font Name 조건에 대비해 변경했으며 GUID를 유지했습니다. 빌드 전 자동 검사와 갱신 절차는 [Legal/README.md](../../Legal/README.md)를 참고하세요.
+라이선스 고지는 `Assets/StreamingAssets/Legal`에서 배포물에 포함합니다. 게임 내 고지 버튼·열람 화면은 제공하지 않습니다. 폰트 파생본 이름은 Reserved Font Name 조건에 대비해 변경했으며 GUID를 유지했습니다. A 결정(2026-10-04)에 따라 빌드 전 검사 코드와 검증 메뉴를 제거하고 고지 파일만 유지합니다. 고지 갱신 절차는 [Legal/README.md](../../Legal/README.md)를 참고하세요.
 
 검증 결과(2026-10-03, Unity 6000.0.42f1): VerifyT05Art PASS, 컴파일 오류 없음, 스프라이트 21종의 meta/임포트 설정 정상, 한글 11,172자 원본 글리프 확인, UI 문구와 display fallback 정상, 8종 효과음 mono/무음·클리핑 검사 통과, 적 프리팹 2개 연결 정상. 540×1170 PNG를 렌더링해 시안과 한글 가독성을 확인했습니다.
