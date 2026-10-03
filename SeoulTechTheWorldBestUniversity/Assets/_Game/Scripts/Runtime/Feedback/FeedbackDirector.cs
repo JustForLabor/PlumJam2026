@@ -8,12 +8,26 @@ namespace Game.Feedback
     /// <summary>
     /// 게임 이벤트를 구독만 해서 연출로 바꾼다(발행 없음). T22는 소리 채널: 이벤트 → SfxId → AudioManager.PlaySfx.
     /// T23 머지 채널: 같은 프레임의 Merged를 모아 LateUpdate에서 mergeStagger 간격으로 차례로 낸다(음정 = AudioMath.MergePitch(레벨, 콤보)).
-    /// 셰이크·팝업·히트스톱(T25)은 같은 Director에 이어서 붙인다.
+    /// T25 화면 채널: 카메라 셰이크(trauma)·불발 그리드 흔들림·히트스톱(GameManager.RequestHitStop에 요청만)·데미지 숫자(DamagePopupPlayer)·
+    /// 배경 스크롤(BackgroundScroller, 속도·켜기만 Bind)·Bloom(PostFx 오브젝트 SetActive).
     /// settings는 Awake에서 Instantiate한 복사본(Settings)을 쓰므로 플레이 중 토글이 에셋을 바꾸지 않는다.
+    /// CameraShake·GridWiggle·DamagePopupPlayer·BackgroundScroller도 이 복사본을 Bind한다.
     /// </summary>
     public sealed class FeedbackDirector : MonoBehaviour
     {
         [SerializeField] private FeedbackSettings settings;
+
+        [Header("화면 연출 (선택: 비우면 그 연출만 건너뛰고 Awake에서 경고 1회)")]
+        [Tooltip("Main Camera(CameraRig 자식)의 CameraShake")]
+        [SerializeField] private CameraShake cameraShake;
+        [Tooltip("CraftGrid 프리팹 ShakeRoot의 GridWiggle")]
+        [SerializeField] private GridWiggle gridWiggle;
+        [Tooltip("데미지 숫자 풀(DamagePopupPlayer). 보통 이 Feedback 오브젝트에 붙인다")]
+        [SerializeField] private DamagePopupPlayer damagePopups;
+        [Tooltip("전장 배경(WorldRegionAnchor 오브젝트)의 BackgroundScroller")]
+        [SerializeField] private BackgroundScroller backgroundScroller;
+        [Tooltip("PostFx 프리팹 인스턴스(Global Volume, Bloom). bloomEnabled에 따라 SetActive한다. 이 Director가 있는 오브젝트나 그 부모는 넣지 않는다")]
+        [SerializeField] private GameObject postFx;
 
         private FeedbackSettings _settings;
 
@@ -43,18 +57,49 @@ namespace Game.Feedback
             }
             _settings = Instantiate(settings);
 
-            // 설정 SO 입력 경계: 머지음 값(빈 mergeScale, minPitch > maxPitch 등)이 잘못되면 첫 머지를 기다리지 않고 여기서 예외로 멈춘다(10/4 오류 처리 원칙).
-            // 검사는 AudioMath.MergePitch가 하므로 기준 음을 한 번 계산해 본다. 복사본을 비워 두므로 이어지는 OnEnable도 RequireInitialized에서 막힌다.
+            // 설정 SO 입력 경계: 값이 잘못되면(빈 mergeScale, minPitch > maxPitch, 음수·NaN trauma 등) 첫 이벤트를 기다리지 않고 여기서 예외로 멈춘다(10/4 오류 처리 원칙).
+            // 복사본을 비워 두므로 이어지는 OnEnable도 RequireInitialized에서 막힌다.
             try
             {
-                MergePitch(1, 0);
+                ValidateSettings();
             }
             catch (ArgumentException e)
             {
                 Destroy(_settings);
                 _settings = null;
-                throw new InvalidOperationException($"[Feedback] FeedbackDirector: {settings.name}의 머지음 설정이 잘못되었습니다. {e.Message}", e);
+                throw new InvalidOperationException($"[Feedback] FeedbackDirector: {settings.name}의 설정이 잘못되었습니다. {e.Message}", e);
             }
+
+            // 화면 연출 참조는 선택: 비면 그 연출만 건너뛰고 여기서 한 번 알린다(개인 씬 부분 테스트용).
+            // Bind는 참조만 저장하므로 상대 컴포넌트의 Awake 순서와 무관하다.
+            if (cameraShake != null)
+                cameraShake.Bind(_settings);
+            else
+                Debug.LogWarning("[Feedback] FeedbackDirector: cameraShake가 비어 있어 카메라 셰이크를 건너뜁니다.", this);
+            if (gridWiggle != null)
+                gridWiggle.Bind(_settings);
+            else
+                Debug.LogWarning("[Feedback] FeedbackDirector: gridWiggle이 비어 있어 불발 그리드 흔들림을 건너뜁니다.", this);
+            if (damagePopups != null)
+                damagePopups.Bind(_settings);
+            else
+                Debug.LogWarning("[Feedback] FeedbackDirector: damagePopups가 비어 있어 데미지 숫자를 건너뜁니다.", this);
+            if (backgroundScroller != null)
+                backgroundScroller.Bind(_settings);
+            else
+                Debug.LogWarning("[Feedback] FeedbackDirector: backgroundScroller가 비어 있어 배경 스크롤 설정 연결을 건너뜁니다.", this);
+            if (postFx != null && transform.IsChildOf(postFx.transform))
+            {
+                // Bloom을 끄면 Director까지 꺼져 모든 연출이 멈추므로 연결하지 않는다.
+                Debug.LogError(
+                    $"[Feedback] FeedbackDirector: postFx({postFx.name})가 이 Director의 오브젝트이거나 그 부모라 Bloom 켜기/끄기를 건너뜁니다. " +
+                    "PostFx 프리팹 인스턴스(Global Volume)를 따로 두고 연결하세요.", this);
+                postFx = null;
+            }
+            else if (postFx != null)
+                SyncBloom();
+            else
+                Debug.LogWarning("[Feedback] FeedbackDirector: postFx가 비어 있어 Bloom 켜기/끄기를 건너뜁니다.", this);
         }
 
         private void OnEnable()
@@ -99,6 +144,7 @@ namespace Game.Feedback
         // 대기는 길어야 (건수 − 1) × mergeStagger초라 일시정지를 넘겨 쌓였다가 재개 때 몰아서 나지 않는다.
         private void LateUpdate()
         {
+            SyncBloom();
             float now = Time.unscaledTime;
             if (_mergeLevels.Count > 0)
                 QueueMergeBatch(now);
@@ -106,7 +152,7 @@ namespace Game.Feedback
                 PlayDueMerges(now);
         }
 
-        // ── 이벤트 → 소리 (Feedback 문서 '이벤트 → 연출 매핑') ─────
+        // ── 이벤트 → 소리·화면 (Feedback 문서 '이벤트 → 연출 매핑') ─────
 
         /// <summary>레벨만 모은다. 콤보는 LateUpdate에서 ComboForBatch로 배정해 Merged·ComboChanged 발행 순서에 의존하지 않는다.</summary>
         /// <exception cref="ArgumentOutOfRangeException">level &lt; 1(발행: CraftGridView). EventManager가 로그로 남긴다</exception>
@@ -133,36 +179,72 @@ namespace Game.Feedback
             Play(SfxId.Fire, 1f, Mathf.Max(_settings.FireMinPitch, pitch));
         }
 
-        private void OnMisfired() => Play(SfxId.Misfire);
-
-        // 처치 타격(hpLeft = 0)은 EnemyKill이 대신 낸다.
-        private void OnEnemyHit(Vector3 position, int damage, int hpLeft)
+        private void OnMisfired()
         {
-            if (hpLeft > 0)
-                Play(SfxId.Hit);
+            Play(SfxId.Misfire);
+            PlayGridWiggle();
         }
 
-        private void OnEnemyKilled(Vector3 position, int reward, bool isBoss) => Play(isBoss ? SfxId.BossKill : SfxId.EnemyKill);
+        // 처치 타격(hpLeft = 0)은 소리를 EnemyKill이 대신 내고, 숫자는 강조색·큰 크기로 낸다.
+        /// <exception cref="ArgumentOutOfRangeException">damage &lt; 1 또는 hpLeft &lt; 0(발행: Enemy). EventManager가 로그로 남긴다</exception>
+        private void OnEnemyHit(Vector3 position, int damage, int hpLeft)
+        {
+            bool killingBlow = DamagePopupMath.IsKillingBlow(damage, hpLeft);
+            if (!killingBlow)
+                Play(SfxId.Hit);
+            ShowDamagePopup(position, damage, killingBlow);
+        }
 
-        private void OnEnemyReachedLine(int damage) => Play(SfxId.LineHit);
+        // 일반 처치는 연타라 셰이크를 작게, 히트스톱은 기본 끔(killHitStop 0). reward는 쓰지 않는다.
+        private void OnEnemyKilled(Vector3 position, int reward, bool isBoss)
+        {
+            Play(isBoss ? SfxId.BossKill : SfxId.EnemyKill);
+            AddTrauma(isBoss ? _settings.BossKillTrauma : _settings.KillTrauma);
+            RequestHitStop(isBoss ? _settings.BossKillHitStop : _settings.KillHitStop);
+        }
 
-        // WaveStart는 wave ≥ 2만(10/3 확정). 보스 웨이브는 경고음.
+        // 세기는 피해량과 무관하게 고정(10/4).
+        private void OnEnemyReachedLine(int damage)
+        {
+            Play(SfxId.LineHit);
+            AddTrauma(_settings.LineHitTrauma);
+            RequestHitStop(_settings.LineHitStop);
+        }
+
+        // WaveStart는 wave ≥ 2만(10/3 확정). 보스 웨이브는 경고음 + 셰이크.
         private void OnWaveStarted(int wave, bool isBoss)
         {
             if (isBoss)
+            {
                 Play(SfxId.BossWarning);
+                AddTrauma(_settings.BossWarningTrauma);
+            }
             else if (wave >= 2)
                 Play(SfxId.WaveStart);
         }
 
+        // 지난 판의 흔들림·숫자가 새 판으로 넘어오지 않게 셰이크·그리드 흔들림은 원위치로, 데미지 숫자는 풀로.
         private void OnRoundStarted()
         {
             ClearMergeChannel();
+            ClearCameraShake();
+            CancelGridWiggle();
+            ReleaseDamagePopups();
             Play(SfxId.GameStart);
         }
 
+        // 셰이크는 unscaled라 일시정지·메뉴에서 저절로 멈추지 않아 Clear한다(GameOver는 마지막 흔들림이 감쇠하도록 둔다).
+        // 그리드 흔들림·데미지 숫자·배경은 scaled라 일시정지 동안 멈췄다가 재개 때 이어 간다.
+        // 메뉴로 나가면 그리드 흔들림은 Cancel해 원위치에, 숫자는 풀로 돌린다(GameOver는 떠 있는 숫자가 끝까지 사라지도록 둔다).
         private void OnStateChanged(GameState from, GameState to)
         {
+            if (to == GameState.Paused || to == GameState.Menu)
+                ClearCameraShake();
+            if (to == GameState.Menu)
+            {
+                CancelGridWiggle();
+                ReleaseDamagePopups();
+            }
             if (to == GameState.GameOver)
                 Play(SfxId.GameOver);
         }
@@ -196,9 +278,12 @@ namespace Game.Feedback
                     continue;
                 }
                 Play(SfxId.Merge, 1f, merge.Pitch);
-                // 큰 병합은 MergeBig을 기본 피치로 겹친다(음계 피치는 Merge에만).
+                // 큰 병합은 MergeBig을 기본 피치로 겹치고(음계 피치는 Merge에만), 소리와 같은 순간에 약한 셰이크를 더한다.
                 if (merge.IsBig)
+                {
                     Play(SfxId.MergeBig);
+                    AddTrauma(_settings.BigMergeTrauma);
+                }
             }
             _pendingMerges.RemoveRange(kept, _pendingMerges.Count - kept);
         }
@@ -214,10 +299,149 @@ namespace Game.Feedback
             _combo = 0;
         }
 
+        // ── 화면 채널 (T25) ───────────────────────────────────
+        // 켜기/끄기는 새 연출을 내는 쪽(AddTrauma·Play·RequestHitStop)만 막는다.
+        // Clear·Cancel은 상태 정리라 꺼져 있어도 한다(끄기 전에 시작된 흔들림이 일시정지·새 판으로 넘어가지 않게).
+
+        private void AddTrauma(float trauma)
+        {
+            if (_settings.CameraShakeEnabled && cameraShake != null)
+                cameraShake.AddTrauma(trauma);
+        }
+
+        private void PlayGridWiggle()
+        {
+            if (_settings.GridWiggleEnabled && gridWiggle != null)
+                gridWiggle.Play();
+        }
+
+        // 초 × hitStopScale을 GameManager에 요청만 한다(Time.timeScale은 GameManager만 바꿈).
+        // 0 = 끔이라 거른다(RequestHitStop도 0은 무시). 개인 씬처럼 GameManager가 없으면 건너뛴다.
+        private void RequestHitStop(float seconds)
+        {
+            if (!_settings.HitStopEnabled || seconds <= 0f)
+                return;
+            GameManager gameManager = GameManager.Instance;
+            if (gameManager != null)
+                gameManager.RequestHitStop(seconds * _settings.HitStopScale);
+        }
+
+        private void ClearCameraShake()
+        {
+            if (cameraShake != null)
+                cameraShake.Clear();
+        }
+
+        private void CancelGridWiggle()
+        {
+            if (gridWiggle != null)
+                gridWiggle.Cancel();
+        }
+
+        // 동시 상한·popupScale 0이면 Player가 생략한다(오류 아님).
+        private void ShowDamagePopup(Vector3 position, int damage, bool killingBlow)
+        {
+            if (_settings.DamagePopupEnabled && damagePopups != null)
+                damagePopups.Show(position, damage, killingBlow);
+        }
+
+        private void ReleaseDamagePopups()
+        {
+            if (damagePopups != null)
+                damagePopups.ReleaseAll();
+        }
+
+        // 설정 복사본의 bloomEnabled를 PostFx 오브젝트에 맞춘다. Awake에서 한 번, 이후 LateUpdate마다 비교해 다를 때만 SetActive한다
+        // (플레이 중 Settings.BloomEnabled 토글이 다음 LateUpdate에 반영). 다른 코드가 PostFx를 켜고 끄면 여기서 설정 값으로 되돌린다.
+        private void SyncBloom()
+        {
+            if (postFx != null && postFx.activeSelf != _settings.BloomEnabled)
+                postFx.SetActive(_settings.BloomEnabled);
+        }
+
         private void Play(SfxId id, float volumeScale = 1f, float pitch = 1f)
         {
             if (_settings.SfxEnabled)
                 AudioManager.PlaySfx(id, volumeScale, pitch);
+        }
+
+        // ── 설정 검사 ─────────────────────────────────────────
+
+        /// <summary>
+        /// 설정 SO 입력 경계. 그대로 두면 이벤트마다(셰이크는 매 프레임) 예외가 날 값을 Awake에서 한 번에 잡는다.
+        /// 인스펙터는 [Min]·[Range]로 먼저 막지만 YAML 직접 수정·NaN은 그대로 들어온다.
+        /// </summary>
+        /// <exception cref="ArgumentException">잘못된 값(필드 이름과 값을 메시지에 담는다)</exception>
+        private void ValidateSettings()
+        {
+            // 머지음(빈 mergeScale, minPitch > maxPitch 등): 검사는 AudioMath.MergePitch가 하므로 기준 음을 한 번 계산해 본다.
+            MergePitch(1, 0);
+
+            // 셰이크: TraumaShake가 감쇠·trauma·최대 이동(× 세기)의 음수·NaN·무한대를 예외로 막는다.
+            // 노이즈 속도가 NaN·무한대면 노이즈 샘플이 NaN이 되어 같은 예외가 난다.
+            RequireNonNegative(_settings.ShakeIntensity, "shakeIntensity");
+            RequireNonNegative(_settings.ShakeMaxOffset, "shakeMaxOffset");
+            RequireNonNegative(_settings.ShakeMaxOffset * _settings.ShakeIntensity, "shakeMaxOffset × shakeIntensity");
+            RequireNonNegative(_settings.ShakeFrequency, "shakeFrequency");
+            RequireNonNegative(_settings.TraumaDecayPerSec, "traumaDecayPerSec");
+            RequireNonNegative(_settings.KillTrauma, "killTrauma");
+            RequireNonNegative(_settings.BossKillTrauma, "bossKillTrauma");
+            RequireNonNegative(_settings.LineHitTrauma, "lineHitTrauma");
+            RequireNonNegative(_settings.BossWarningTrauma, "bossWarningTrauma");
+            RequireNonNegative(_settings.BigMergeTrauma, "bigMergeTrauma");
+
+            // 그리드 흔들림: Wiggle.Evaluate가 시간·왕복 횟수 0 이하를 예외로 막는다.
+            RequireNonNegative(_settings.WiggleAmplitude, "wiggleAmplitude");
+            RequirePositive(_settings.WiggleDuration, "wiggleDuration");
+            if (_settings.WiggleCycles < 1)
+                throw new ArgumentOutOfRangeException("wiggleCycles", _settings.WiggleCycles, "wiggleCycles는 1 이상이어야 합니다.");
+
+            // 히트스톱: RequestHitStop이 (초 × hitStopScale)의 음수·NaN·무한대를 예외로 막는다.
+            RequireNonNegative(_settings.HitStopScale, "hitStopScale");
+            RequireHitStop(_settings.KillHitStop, "killHitStop");
+            RequireHitStop(_settings.BossKillHitStop, "bossKillHitStop");
+            RequireHitStop(_settings.LineHitStop, "lineHitStop");
+
+            // 데미지 숫자: DamagePopupMath·DamagePopup.Show가 수명 0 이하·상승·배율 음수·NaN·무한대를 예외로 막는다(첫 타격에서 터지기 전에 여기서).
+            RequireNonNegative(_settings.PopupScale, "popupScale");
+            RequirePositive(_settings.PopupKillScale, "popupKillScale");
+            RequireNonNegative(_settings.PopupKillScale * _settings.PopupScale, "popupKillScale × popupScale");
+            RequirePositive(_settings.PopupLifetime, "popupLifetime");
+            RequireNonNegative(_settings.PopupRise, "popupRise");
+            RequireFinite(_settings.PopupOffset.x, "popupOffset.x");
+            RequireFinite(_settings.PopupOffset.y, "popupOffset.y");
+            RequireNonNegative(_settings.PopupJitterX, "popupJitterX");
+
+            // 배경 스크롤: ScrollMath.Advance가 음수·NaN·무한대 거리를 예외로 막는다(매 프레임 터지기 전에 여기서).
+            RequireNonNegative(_settings.ScrollSpeed, "scrollSpeed");
+        }
+
+        /// <exception cref="ArgumentOutOfRangeException">seconds 또는 seconds × hitStopScale이 음수·NaN·무한대</exception>
+        private void RequireHitStop(float seconds, string field)
+        {
+            RequireNonNegative(seconds, field);
+            RequireNonNegative(seconds * _settings.HitStopScale, field + " × hitStopScale");
+        }
+
+        /// <exception cref="ArgumentOutOfRangeException">음수·NaN·무한대</exception>
+        private static void RequireNonNegative(float value, string field)
+        {
+            if (!(value >= 0f) || float.IsInfinity(value))
+                throw new ArgumentOutOfRangeException(field, value, $"{field}는 0 이상의 유한한 값이어야 합니다.");
+        }
+
+        /// <exception cref="ArgumentOutOfRangeException">NaN·무한대</exception>
+        private static void RequireFinite(float value, string field)
+        {
+            if (float.IsNaN(value) || float.IsInfinity(value))
+                throw new ArgumentOutOfRangeException(field, value, $"{field}는 유한한 값이어야 합니다.");
+        }
+
+        /// <exception cref="ArgumentOutOfRangeException">0 이하·NaN·무한대</exception>
+        private static void RequirePositive(float value, string field)
+        {
+            if (!(value > 0f) || float.IsInfinity(value))
+                throw new ArgumentOutOfRangeException(field, value, $"{field}는 0보다 큰 유한한 값이어야 합니다.");
         }
 
         /// <exception cref="InvalidOperationException">Awake 전이거나 Awake 검증에 실패해 settings 복사본이 없음</exception>

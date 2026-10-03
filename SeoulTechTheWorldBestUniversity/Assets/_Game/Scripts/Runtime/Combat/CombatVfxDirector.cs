@@ -13,11 +13,13 @@ namespace Game.Combat
     ///     바로 뒤에 오는 EnemyKilled가 사망 효과를 내므로 같은 자리에 두 효과가 겹치지 않게 한다(10/4 결정).
     ///     damage &lt; 1·hpLeft &lt; 0은 발행 쪽(Enemies) 버그라 ArgumentOutOfRangeException(CombatVfxRules.ShowsHitEffect).
     ///   EnemyKilled(position, reward, isBoss): 보스면 보스 사망 효과, 아니면 사망 효과.
+    ///   Fired(power, level): 총구 섬광을 IPlayfield.TurretPosition + muzzleOffset에서(T25, 10/4 A 결정: 위치는 Combat).
+    ///   MissileDiscarded(power): 대기 자리가 가득 차 버려진 미사일의 소멸 효과를 FireController.WaitingPosition에서(T25).
     ///   RoundStarted·StateChanged(→Menu): 재생 중인 효과를 모두 풀에 돌려준다(Finished 구독 해제 포함).
     /// 재생: 종류별 재생 중 수가 maxActive 이상이면 그 효과는 생략한다(설계상 동시 재생 상한이지 오류가 아니다).
     ///   아니면 풀 Get(위치, 회전 없음) → Finished 구독 → Play. Finished가 오면 구독 해제 후 풀에 반환한다.
     /// 파티클은 scaled 시간이라 히트스톱·일시정지 때 같이 멈춘다(VfxEffect가 설정을 검증). GameOver에서는 재생 중인 효과가 끝까지 재생된 뒤 돌아온다.
-    /// 정렬·색·모양은 프리팹 몫이고, 소리·셰이크·데미지 숫자·히트스톱은 Feedback(B) 몫이라 하지 않는다.
+    /// 정렬·색·모양은 프리팹 몫이고, 소리·셰이크·데미지 숫자·히트스톱은 Feedback 몫이라 하지 않는다.
     /// 프리팹 연결 누락은 LogError 후 꺼지고, 풀 수 범위 오류는 꺼진 뒤 InvalidOperationException.
     /// 검증 실패로 꺼진 뒤 다시 켜지면 OnEnable이 InvalidOperationException을 낸다.
     /// </summary>
@@ -32,6 +34,22 @@ namespace Game.Combat
 
         [Tooltip("보스 사망.")]
         [SerializeField] private VfxEffect bossDeathPrefab;
+
+        [Tooltip("총구 섬광(발사 순간).")]
+        [SerializeField] private VfxEffect muzzlePrefab;
+
+        [Tooltip("대기 미사일 소멸(대기 자리가 가득 차 위력이 작은 미사일이 버려질 때).")]
+        [SerializeField] private VfxEffect discardPrefab;
+
+        [Header("위치")]
+        [Tooltip("PlayfieldBounds(B). 총구 섬광 위치 = TurretPosition + muzzleOffset")]
+        [SerializeField] private InterfaceRef<IPlayfield> playfield;
+
+        [Tooltip("소멸 효과 위치 = FireController.WaitingPosition")]
+        [SerializeField] private FireController fire;
+
+        [Tooltip("총구 섬광 오프셋(월드 유닛). 포대 스프라이트 위 끝 근처.")]
+        [SerializeField] private Vector2 muzzleOffset = new Vector2(0f, 0.5f);
 
         [Tooltip("선택. 효과 풀과 재생 중인 효과의 부모. 효과가 따라 움직이지 않게 움직이지 않고 스케일 1인 오브젝트에 둔다. 비우면 이 오브젝트")]
         [SerializeField] private Transform poolRoot;
@@ -55,16 +73,36 @@ namespace Game.Combat
         [Tooltip("보스 사망 효과 동시 재생 상한(1 이상). 넘치면 그 효과는 생략한다.")]
         [SerializeField] private int bossDeathMaxActive = 2;
 
+        [Tooltip("총구 섬광을 Awake에서 미리 만들 수(0~256, muzzleMaxActive 이하).")]
+        [SerializeField] private int muzzlePrewarm = 4;
+
+        [Tooltip("총구 섬광 동시 재생 상한(1 이상). 넘치면 그 효과는 생략한다.")]
+        [SerializeField] private int muzzleMaxActive = 8;
+
+        [Tooltip("소멸 효과를 Awake에서 미리 만들 수(0~256, discardMaxActive 이하).")]
+        [SerializeField] private int discardPrewarm = 2;
+
+        [Tooltip("소멸 효과 동시 재생 상한(1 이상). 넘치면 그 효과는 생략한다.")]
+        [SerializeField] private int discardMaxActive = 4;
+
         private Channel hit;
         private Channel death;
         private Channel bossDeath;
+        private Channel muzzle;
+        private Channel discard;
+        private IPlayfield field;
         private bool initialized;  // Awake 연결·풀 수 검증을 통과해 풀을 만들었는지
 
         private void Awake()
         {
+            field = playfield.Value;
             bool ok = Require(hitPrefab != null, "hitPrefab")
                       & Require(deathPrefab != null, "deathPrefab")
-                      & Require(bossDeathPrefab != null, "bossDeathPrefab");
+                      & Require(bossDeathPrefab != null, "bossDeathPrefab")
+                      & Require(muzzlePrefab != null, "muzzlePrefab")
+                      & Require(discardPrefab != null, "discardPrefab")
+                      & Require(field != null, "playfield")
+                      & Require(fire != null, "fire");
             if (!ok)
             {
                 enabled = false;
@@ -75,11 +113,15 @@ namespace Game.Combat
             RequireLimits("hit", hitPrewarm, hitMaxActive);
             RequireLimits("death", deathPrewarm, deathMaxActive);
             RequireLimits("bossDeath", bossDeathPrewarm, bossDeathMaxActive);
+            RequireLimits("muzzle", muzzlePrewarm, muzzleMaxActive);
+            RequireLimits("discard", discardPrewarm, discardMaxActive);
 
             Transform parent = poolRoot != null ? poolRoot : transform;
             hit = new Channel("피격", hitPrefab, parent, hitPrewarm, hitMaxActive);
             death = new Channel("사망", deathPrefab, parent, deathPrewarm, deathMaxActive);
             bossDeath = new Channel("보스 사망", bossDeathPrefab, parent, bossDeathPrewarm, bossDeathMaxActive);
+            muzzle = new Channel("총구 섬광", muzzlePrefab, parent, muzzlePrewarm, muzzleMaxActive);
+            discard = new Channel("소멸", discardPrefab, parent, discardPrewarm, discardMaxActive);
             initialized = true;
         }
 
@@ -89,6 +131,8 @@ namespace Game.Combat
             CombatVfxRules.ClampLimits(ref hitPrewarm, ref hitMaxActive);
             CombatVfxRules.ClampLimits(ref deathPrewarm, ref deathMaxActive);
             CombatVfxRules.ClampLimits(ref bossDeathPrewarm, ref bossDeathMaxActive);
+            CombatVfxRules.ClampLimits(ref muzzlePrewarm, ref muzzleMaxActive);
+            CombatVfxRules.ClampLimits(ref discardPrewarm, ref discardMaxActive);
         }
 
         // 풀이 만든 효과(재생 중인 것 포함)와 보관 루트를 파괴한다. 반환 훅은 부르지 않는다(ComponentPool 규약).
@@ -97,6 +141,8 @@ namespace Game.Combat
             hit?.Dispose();
             death?.Dispose();
             bossDeath?.Dispose();
+            muzzle?.Dispose();
+            discard?.Dispose();
         }
 
         private void OnEnable()
@@ -106,6 +152,8 @@ namespace Game.Combat
             RequireInitialized();
             EventManager.EnemyHit += OnEnemyHit;
             EventManager.EnemyKilled += OnEnemyKilled;
+            EventManager.Fired += OnFired;
+            EventManager.MissileDiscarded += OnMissileDiscarded;
             EventManager.RoundStarted += OnRoundStarted;
             EventManager.StateChanged += OnStateChanged;
         }
@@ -115,6 +163,8 @@ namespace Game.Combat
         {
             EventManager.EnemyHit -= OnEnemyHit;
             EventManager.EnemyKilled -= OnEnemyKilled;
+            EventManager.Fired -= OnFired;
+            EventManager.MissileDiscarded -= OnMissileDiscarded;
             EventManager.RoundStarted -= OnRoundStarted;
             EventManager.StateChanged -= OnStateChanged;
         }
@@ -130,6 +180,15 @@ namespace Game.Combat
             (isBoss ? bossDeath : death).Play(position);
         }
 
+        // 포대 위치는 해상도·Safe Area에 따라 바뀌므로 캐시하지 않고 발사 때마다 읽는다.
+        private void OnFired(int power, int level)
+        {
+            Vector3 turret = field.TurretPosition;
+            muzzle.Play(new Vector3(turret.x + muzzleOffset.x, turret.y + muzzleOffset.y, turret.z));
+        }
+
+        private void OnMissileDiscarded(int power) => discard.Play(fire.WaitingPosition);
+
         private void OnRoundStarted() => ReleaseAll();
 
         private void OnStateChanged(GameState from, GameState to)
@@ -142,6 +201,8 @@ namespace Game.Combat
             hit.ReleaseAll();
             death.ReleaseAll();
             bossDeath.ReleaseAll();
+            muzzle.ReleaseAll();
+            discard.ReleaseAll();
         }
 
         // 풀 수가 범위 밖이면 꺼 둔 뒤 예외. 인스펙터는 OnValidate가 보정하므로 코드·스크립트로 바꾼 값이나 보정 전 데이터가 원인이다.
