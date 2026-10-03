@@ -5,7 +5,8 @@ namespace Game.Combat
 {
     /// <summary>
     /// 포대 위 대기 미사일(위력) FIFO와 출격 간격. 상한 기본값은 CombatConfig.maxWaiting(1)이고 상점 강화로 늘릴 수 있다.
-    /// 가득 차면 새 미사일과 대기 미사일 중 위력이 큰 쪽만 남는다(10/3 결정). 목표를 놓쳐 돌아온 미사일도 같은 규칙으로 넣는다.
+    /// 새로 쏜 미사일은 가득 차면 대기 미사일과 비교해 위력이 큰 쪽만 남는다(10/3 결정).
+    /// 목표를 잃고 돌아온 미사일은 가득 차 있으면 넣지 않고 소멸한다(10/3 결정). 이 판단은 호출하는 쪽이 IsFull로 한다.
     /// </summary>
     public sealed class LaunchQueue
     {
@@ -49,6 +50,15 @@ namespace Game.Combat
 
         public int Count => powers.Count;
         public bool IsFull => capacity > 0 && powers.Count >= capacity;
+
+        /// <summary>index번째 대기 위력. 0 = 맨 앞(다음에 출격할 미사일). 포대 위 대기 슬롯 표시용.</summary>
+        /// <exception cref="ArgumentOutOfRangeException">index가 0 미만이거나 Count 이상</exception>
+        public int PowerAt(int index)
+        {
+            if (index < 0 || index >= powers.Count)
+                throw new ArgumentOutOfRangeException(nameof(index), index, $"0 이상 {powers.Count} 미만이어야 합니다.");
+            return powers[index];
+        }
 
         /// <summary>
         /// 미사일을 넣는다. 들어갔으면 true.

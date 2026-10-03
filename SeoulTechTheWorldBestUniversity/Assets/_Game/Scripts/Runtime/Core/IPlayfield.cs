@@ -8,7 +8,7 @@ namespace Game.Core
     /// </summary>
     public interface IPlayfield
     {
-        /// <summary>전장 영역(월드). 적 스폰 X 범위, 상단 y.</summary>
+        /// <summary>전장 영역(월드). 적 스폰 X 범위. 적은 yMax 위 밖(전장 높이의 일정 비율, Enemies 설정)에서 출발한다(10/3 결정).</summary>
         Rect BattlefieldWorld { get; }
 
         /// <summary>
