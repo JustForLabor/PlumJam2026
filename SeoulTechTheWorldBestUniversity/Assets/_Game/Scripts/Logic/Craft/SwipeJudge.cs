@@ -5,7 +5,7 @@ namespace Game.Craft
 {
     /// <summary>
     /// 스와이프 판정(T10). 제스처 시작점에서의 변위 (dx, dy)를 Direction으로 바꾼다. 순수 함수(상태 없음).
-    /// 좌표는 y 위쪽 +(Up = +Y, MergeGrid와 같음), dx·dy·minDistance는 같은 단위(월드)로 넘긴다.
+    /// 좌표는 y 위쪽 +(Up = +Y, MergeGrid와 같음), dx·dy·minDistance는 같은 단위로 넘긴다(SwipeInput은 화면 픽셀, Issue #55).
     /// 규칙:
     /// 1. 이동 길이 sqrt(dx² + dy²) &lt; minDistance → false(아직 스와이프 아님). 정확히 minDistance면 통과.
     /// 2. 큰 축 |값| ≥ dominanceRatio × 작은 축 |값|이면 큰 축 방향(+x Right, −x Left, +y Up, −y Down). 정확히 비율이면 통과.
