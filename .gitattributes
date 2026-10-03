@@ -1,2 +1,11 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Preserve exact third-party license/notice bytes through checkout and distribution.
+SeoulTechTheWorldBestUniversity/Legal/** -text
+SeoulTechTheWorldBestUniversity/ThirdPartyNotices.txt -text
+SeoulTechTheWorldBestUniversity/Assets/StreamingAssets/Legal/** -text
+SeoulTechTheWorldBestUniversity/Assets/_Game/Art/T05/Fonts/*-OFL.txt -text
+SeoulTechTheWorldBestUniversity/Assets/_Game/Art/Enemies/Roboto-LICENSE.txt -text
+SeoulTechTheWorldBestUniversity/Assets/_Game/Art/Enemies/Roboto-Original-Notices.txt -text
+"SeoulTechTheWorldBestUniversity/Assets/TextMesh Pro/Fonts/LiberationSans - OFL.txt" -text

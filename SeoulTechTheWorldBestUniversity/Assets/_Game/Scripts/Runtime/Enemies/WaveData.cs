@@ -3,36 +3,18 @@ using UnityEngine;
 
 namespace Game.Enemies
 {
-    [CreateAssetMenu(menuName = "Game/Enemies/Wave")]
+    [CreateAssetMenu(menuName = "Game/Enemies/Wave Data")]
     public sealed class WaveData : ScriptableObject
     {
-        [Serializable] public struct NormalEntry { public EnemyData Enemy; public int FromWave, Weight; }
-        public float WaveSeconds = 30, StartSpawnInterval = 2, SpawnIntervalFactor = .92f, MinSpawnInterval = .4f;
-        public float SpeedScaleStep = .06f, MaxSpeedScale = 2.5f, HpScaleStep, XMargin01 = .08f;
-        public int BossEvery = 5;
-        public NormalEntry[] Normals = Array.Empty<NormalEntry>();
-        public EnemyData[] Bosses = Array.Empty<EnemyData>();
-        public WaveRules ToRules()
+        [Min(0.01f)] public float StartSpawnInterval = 2f;
+        [Range(0f, 0.49f)] public float XMargin01 = 0.08f;
+        public EnemyData[] Normals = Array.Empty<EnemyData>();
+        public void Validate()
         {
-            if (Normals == null || Bosses == null) throw new ArgumentException("Enemy lists are required.");
-            var entries = new SpawnEntry[Normals.Length];
-            for (int i = 0; i < entries.Length; i++)
-            {
-                if (Normals[i].Enemy == null) throw new ArgumentException("Missing normal enemy.");
-                Normals[i].Enemy.Validate();
-                if (Normals[i].Enemy.IsBoss) throw new ArgumentException("Normal enemy cannot be a boss.");
-                entries[i] = new SpawnEntry(Normals[i].FromWave, Normals[i].Weight);
-            }
-            foreach (var boss in Bosses)
-            {
-                if (boss == null) throw new ArgumentException("Missing boss.");
-                boss.Validate(); if (!boss.IsBoss) throw new ArgumentException("Boss needs IsBoss.");
-            }
-            var rules = new WaveRules { WaveSeconds = WaveSeconds, StartSpawnInterval = StartSpawnInterval,
-                SpawnIntervalFactor = SpawnIntervalFactor, MinSpawnInterval = MinSpawnInterval,
-                SpeedScaleStep = SpeedScaleStep, MaxSpeedScale = MaxSpeedScale, HpScaleStep = HpScaleStep,
-                XMargin01 = XMargin01, BossEvery = BossEvery, BossTypeCount = Bosses.Length, Normals = entries };
-            rules.Validate(); return rules;
+            if (StartSpawnInterval <= 0f || float.IsNaN(StartSpawnInterval) || float.IsInfinity(StartSpawnInterval) ||
+                XMargin01 < 0f || XMargin01 >= 0.5f || float.IsNaN(XMargin01) || Normals == null || Normals.Length == 0)
+                throw new ArgumentException("Invalid WaveData: " + name);
+            foreach (var data in Normals) { if (data == null || data.IsBoss) throw new ArgumentException("Normal enemy data required."); data.Validate(); }
         }
     }
 }

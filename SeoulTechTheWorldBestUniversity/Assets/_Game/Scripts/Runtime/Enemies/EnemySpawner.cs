@@ -14,109 +14,124 @@ namespace Game.Enemies
         [SerializeField] private Transform poolRoot;
         [SerializeField] private int seed;
         [SerializeField] private LineContactRuleAsset contactRule;
+        [SerializeField, Min(0f)] private float spawnOffsetRatio = 0.08f;
         private IPlayfield field;
         private ILineContactRule contact;
-        private WaveSchedule schedule;
+        private SpawnSchedule schedule;
         private readonly Dictionary<EnemyData, ComponentPool<Enemy>> pools = new Dictionary<EnemyData, ComponentPool<Enemy>>();
         private readonly Dictionary<Enemy, ComponentPool<Enemy>> owners = new Dictionary<Enemy, ComponentPool<Enemy>>();
-        private readonly List<SpawnRequest> requests = new List<SpawnRequest>();
-        private readonly List<Enemy> removal = new List<Enemy>();
-        private readonly List<PendingReturn> pending = new List<PendingReturn>();
-        private struct PendingReturn { public Enemy Enemy; public int Frame; }
-        private bool playing, clearing;
+        private readonly List<BasicSpawn> requests = new List<BasicSpawn>();
+        private readonly List<Enemy> snapshot = new List<Enemy>();
+        private readonly List<ReturnItem> pending = new List<ReturnItem>();
+        private bool running, configured, clearing;
         private int generation;
-        public int Wave => schedule?.Wave ?? 0;
-        public bool IsBossWave => schedule != null && schedule.IsBossWave;
+        public int Wave => schedule != null && schedule.IsRunning ? 1 : 0;
+        public bool IsBossWave => false;
+        private readonly struct ReturnItem
+        {
+            public readonly Enemy Enemy; public readonly ComponentPool<Enemy> Pool; public readonly int Frame;
+            public ReturnItem(Enemy enemy, ComponentPool<Enemy> pool) { Enemy = enemy; Pool = pool; Frame = Time.frameCount; }
+        }
         private void Awake()
         {
-            try
+            field = playfield.Value;
+            if (field == null || registry == null || waveData == null || poolRoot == null)
             {
-                field = playfield.Value;
-                if (field == null || registry == null || waveData == null) throw new ArgumentException("Playfield, registry and wave data are required.");
-                contact = contactRule != null ? contactRule.Create() : new PointContactRule();
-                schedule = new WaveSchedule(waveData.ToRules(), seed == 0 ? new System.Random() : new System.Random(seed));
-                schedule.WaveStarted += EventManager.RaiseWaveStarted;
+                Debug.LogError("[Enemies] Spawner의 playfield, registry, waveData, poolRoot 연결을 확인하세요.", this);
+                enabled = false; return;
             }
-            catch (Exception e) { Debug.LogError("[Enemies] " + e.Message, this); enabled = false; }
+            if (spawnOffsetRatio < 0f || float.IsNaN(spawnOffsetRatio) || float.IsInfinity(spawnOffsetRatio))
+                throw new ArgumentOutOfRangeException(nameof(spawnOffsetRatio), "출발 높이 비율은 유한한 0 이상의 값이어야 합니다.");
+            waveData.Validate(); contact = contactRule != null ? contactRule.Create() : new PointContactRule();
+            schedule = new SpawnSchedule(waveData.StartSpawnInterval, waveData.XMargin01, waveData.Normals.Length,
+                seed == 0 ? new System.Random() : new System.Random(seed)); configured = true;
         }
         private void OnEnable()
         {
-            if (schedule == null) return;
+            if (!configured) return;
             EventManager.RoundStarted += StartRound; EventManager.StateChanged += StateChanged;
+            SetRunning(GameManager.Instance != null && GameManager.Instance.State == GameState.Playing);
         }
         private void OnDisable()
         {
             EventManager.RoundStarted -= StartRound; EventManager.StateChanged -= StateChanged;
-            playing = false; if (registry != null) registry.Running = false;
-            DespawnAll();
+            SetRunning(false); if (configured) { DespawnAll(); schedule.Reset(); }
         }
         private void StartRound()
         {
-            DespawnAll();
-            foreach (var entry in waveData.Normals) GetPool(entry.Enemy);
-            foreach (var boss in waveData.Bosses) GetPool(boss);
-            schedule.Reset(); schedule.Start();
+            DespawnAll(); schedule.Reset();
+            foreach (var data in waveData.Normals) PoolFor(data);
+            schedule.Start(); EventManager.RaiseWaveStarted(1, false);
         }
         private void StateChanged(GameState from, GameState to)
         {
-            playing = to == GameState.Playing; registry.Running = playing;
-            if (to == GameState.Menu) { schedule.Reset(); DespawnAll(); }
+            SetRunning(to == GameState.Playing);
+            if (to == GameState.Menu) { DespawnAll(); schedule.Reset(); }
         }
+        private void SetRunning(bool value) { running = value; if (registry != null) registry.Running = value; }
         private void Update()
         {
-            if (!playing || !schedule.IsRunning) return;
-            int version = generation;
-            requests.Clear(); schedule.Tick(Time.deltaTime, requests);
+            if (!running || !configured) return;
+            requests.Clear(); schedule.Tick(Time.deltaTime, requests); int version = generation;
             foreach (var request in requests)
             {
-                if (!playing || generation != version) break;
-                var bounds = field.BattlefieldWorld;
-                var data = request.IsBoss ? waveData.Bosses[request.TypeIndex] : waveData.Normals[request.TypeIndex].Enemy;
-                Spawn(data, new Vector3(bounds.xMin + bounds.width * request.X01, bounds.yMax, 0), request.HpScale, request.SpeedScale);
+                if (!running || version != generation) break;
+                Rect bounds = field.BattlefieldWorld;
+                // X01 already includes the margin. Apply it once, as the public SpawnRequest contract requires.
+                Spawn(waveData.Normals[request.TypeIndex], new Vector3(bounds.xMin + bounds.width * request.X01,
+                    bounds.yMax + bounds.height * spawnOffsetRatio, 0f));
             }
         }
-        private ComponentPool<Enemy> GetPool(EnemyData data)
+        public Enemy Spawn(EnemyData data, Vector3 position, float hpScale = 1f, float speedScale = 1f)
         {
-            if (!pools.TryGetValue(data, out var pool))
-            { data.Validate(); pool = new ComponentPool<Enemy>(data.Prefab, poolRoot != null ? poolRoot : transform, data.Prewarm); pools.Add(data, pool); }
+            if (!configured) throw new InvalidOperationException("Spawner is not configured.");
+            if (clearing) throw new InvalidOperationException("라운드 정리(DespawnAll) 중에는 Spawn할 수 없습니다. 훅의 OnExit에서 reason이 Despawned인지 확인하세요.");
+            if (data == null) throw new ArgumentNullException(nameof(data)); data.Validate();
+            var pool = PoolFor(data); var enemy = pool.Get(position, Quaternion.identity);
+            owners.Add(enemy, pool); enemy.Ended += OnEnded; enemy.Spawner = this;
+            try
+            {
+                enemy.Init(data, field, position, hpScale, speedScale); enemy.SetContactRule(contact); registry.Register(enemy); return enemy;
+            }
+            catch
+            {
+                if (owners.Remove(enemy)) { enemy.Ended -= OnEnded; pool.Release(enemy); }
+                throw;
+            }
+        }
+        private ComponentPool<Enemy> PoolFor(EnemyData data)
+        {
+            if (!pools.TryGetValue(data, out var pool)) { pool = new ComponentPool<Enemy>(data.Prefab, poolRoot, data.Prewarm); pools.Add(data, pool); }
             return pool;
         }
-        public Enemy Spawn(EnemyData data, Vector3 position, float hpScale = 1, float speedScale = 1)
+        private void OnEnded(Enemy enemy)
         {
-            if (clearing) return null;
-            if (field == null || data == null || !WaveRules.Positive(hpScale) || !WaveRules.Positive(speedScale)) throw new ArgumentException("Invalid spawn.");
-            var pool = GetPool(data); var enemy = pool.Get(position, Quaternion.identity);
-            owners.Add(enemy, pool); enemy.Ended += QueueReturn;
-            enemy.Init(data, field, position, hpScale, speedScale);
-            enemy.SetContactRule(contact); registry.Register(enemy);
-            return enemy;
+            enemy.Ended -= OnEnded;
+            if (!owners.TryGetValue(enemy, out var pool)) return;
+            owners.Remove(enemy); pending.Add(new ReturnItem(enemy, pool));
         }
-        private void QueueReturn(Enemy enemy)
-        { enemy.Ended -= QueueReturn; pending.Add(new PendingReturn { Enemy = enemy, Frame = Time.frameCount }); }
         private void LateUpdate()
         {
-            for (int i = pending.Count - 1; i >= 0; i--)
+            for (int i = pending.Count - 1; i >= 0; --i)
             {
-                if (pending[i].Frame >= Time.frameCount) continue;
-                var enemy = pending[i].Enemy;
-                if (owners.TryGetValue(enemy, out var pool)) { owners.Remove(enemy); pool.Release(enemy); }
-                pending.RemoveAt(i);
+                var item = pending[i]; if (item.Frame >= Time.frameCount) continue;
+                item.Pool.Release(item.Enemy); pending.RemoveAt(i);
             }
         }
         public void DespawnAll()
         {
-            if (clearing) return;
-            generation++; clearing = true;
-            removal.Clear(); removal.AddRange(owners.Keys);
-            foreach (var enemy in removal) if (enemy != null) enemy.Despawn();
-            removal.Clear(); clearing = false;
-            // Pending instances remain quarantined until a later frame, including round restarts.
+            if (clearing) return; generation++; clearing = true;
+            try
+            {
+                snapshot.Clear(); snapshot.AddRange(owners.Keys);
+                foreach (var enemy in snapshot) if (enemy != null) enemy.Despawn();
+            }
+            finally { snapshot.Clear(); clearing = false; }
         }
         private void OnDestroy()
         {
-            foreach (var pair in owners) if (pair.Key != null) pair.Key.Ended -= QueueReturn;
-            foreach (var pool in pools.Values) pool.Dispose();
-            owners.Clear(); pending.Clear(); pools.Clear();
+            foreach (var owner in owners) if (owner.Key != null) owner.Key.Ended -= OnEnded;
+            owners.Clear(); pending.Clear(); foreach (var pool in pools.Values) pool.Dispose(); pools.Clear();
         }
     }
 }

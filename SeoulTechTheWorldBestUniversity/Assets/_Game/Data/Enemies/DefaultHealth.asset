@@ -9,7 +9,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 672aa64d53450d2488371dd47d5edad0, type: 3}
+  m_Script: {fileID: 11500000, guid: aadd7aeb345c4bc5886e582306e43b76, type: 3}
   m_Name: DefaultHealth
   m_EditorClassIdentifier: 
   BaseMax: 5

@@ -4,24 +4,24 @@ namespace Game.Enemies
 {
     public static class FallRule
     {
-        public static float Step(float y, float speedRatioPerSec, float travelDistance, float dt)
+        public static float Advance(float progress, float speedRatioPerSec, float dt)
         {
-            if (float.IsNaN(y) || float.IsInfinity(y) || !WaveRules.NonNegative(speedRatioPerSec)
-                || !WaveRules.NonNegative(travelDistance) || !WaveRules.NonNegative(dt)) throw new ArgumentException("Invalid fall input.");
-            return y - speedRatioPerSec * travelDistance * dt;
+            Finite(progress, nameof(progress)); NonNegative(speedRatioPerSec, nameof(speedRatioPerSec));
+            NonNegative(dt, nameof(dt));
+            return progress + speedRatioPerSec * dt;
         }
-    }
-    public enum ContactPoint { Pivot, BottomEdge, TopEdge }
-    public interface ILineContactRule { bool HasReached(float pivotY, float halfHeight, float defenseLineY); }
-    public sealed class PointContactRule : ILineContactRule
-    {
-        private readonly ContactPoint point;
-        public PointContactRule(ContactPoint point = ContactPoint.Pivot)
+        public static float ToWorldY(float progress, float spawnY, float defenseLineY)
         {
-            if (!Enum.IsDefined(typeof(ContactPoint), point)) throw new ArgumentException("Invalid contact point.");
-            this.point = point;
+            Finite(progress, nameof(progress)); Finite(spawnY, nameof(spawnY)); Finite(defenseLineY, nameof(defenseLineY));
+            return spawnY + (defenseLineY - spawnY) * progress;
         }
-        public bool HasReached(float pivotY, float halfHeight, float defenseLineY)
-            => pivotY + (point == ContactPoint.BottomEdge ? -halfHeight : point == ContactPoint.TopEdge ? halfHeight : 0) <= defenseLineY;
+        internal static void Finite(float value, string name)
+        {
+            if (float.IsNaN(value) || float.IsInfinity(value)) throw new ArgumentOutOfRangeException(name);
+        }
+        internal static void NonNegative(float value, string name)
+        {
+            Finite(value, name); if (value < 0f) throw new ArgumentOutOfRangeException(name);
+        }
     }
 }

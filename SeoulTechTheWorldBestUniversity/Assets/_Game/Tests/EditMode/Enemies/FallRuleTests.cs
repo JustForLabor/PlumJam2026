@@ -1,15 +1,35 @@
-using Game.Enemies;
+using System;
 using NUnit.Framework;
 
-namespace Game.Tests.Enemies
+namespace Game.Enemies.Tests
 {
-    public class FallRuleTests
+    public sealed class FallRuleTests
     {
-        [Test] public void Step_ZeroDt_YUnchanged() => Assert.AreEqual(10, FallRule.Step(10, .08f, 20, 0));
-        [TestCase(10f)] [TestCase(25f)] public void Step_SameRatioDifferentDistances_SameTimeToReachLine(float distance) => Assert.That(FallRule.Step(distance, .08f, distance, 12.5f), Is.EqualTo(0).Within(.00001f));
-        [Test] public void PointContact_PivotAtLine_True() => Assert.IsTrue(new PointContactRule().HasReached(0, 1, 0));
-        [Test] public void PointContact_BottomEdge_ReachesBeforePivot() { Assert.IsTrue(new PointContactRule(ContactPoint.BottomEdge).HasReached(.5f, 1, 0)); Assert.IsFalse(new PointContactRule().HasReached(.5f, 1, 0)); }
-        [Test] public void PointContact_AboveLine_False() => Assert.IsFalse(new PointContactRule().HasReached(1, .5f, 0));
-        [Test] public void PointContact_TopEdge_ReachesAfterPivot() { var rule = new PointContactRule(ContactPoint.TopEdge); Assert.IsFalse(rule.HasReached(0, 1, 0)); Assert.IsTrue(rule.HasReached(-1, 1, 0)); }
+        [TestCase(ContactPoint.Pivot, 0)]
+        [TestCase(ContactPoint.BottomEdge, 1)]
+        [TestCase(ContactPoint.TopEdge, 2)]
+        public void ContactPoint_SerializedValue_StaysFixed(ContactPoint point, int expected)
+            => Assert.That((int)point, Is.EqualTo(expected));
+
+        [Test] public void ZeroDt_KeepsProgress() => Assert.That(FallRule.Advance(0.3f, 0.08f, 0f), Is.EqualTo(0.3f));
+        [Test] public void DifferentDistances_ReachLineAtSameTime()
+        {
+            float p = FallRule.Advance(0f, 0.1f, 10f);
+            Assert.That(FallRule.ToWorldY(p, 10f, -5f), Is.EqualTo(-5f));
+            Assert.That(FallRule.ToWorldY(p, 30f, 8f), Is.EqualTo(8f));
+        }
+        [Test] public void LayoutChange_PreservesFraction()
+        {
+            Assert.That(FallRule.ToWorldY(0.25f, 20f, 0f), Is.EqualTo(15f));
+            Assert.That(FallRule.ToWorldY(0.25f, 40f, 20f), Is.EqualTo(35f));
+        }
+        [TestCase(ContactPoint.Pivot, 0f, true)]
+        [TestCase(ContactPoint.Pivot, 0.1f, false)]
+        [TestCase(ContactPoint.BottomEdge, 1f, true)]
+        [TestCase(ContactPoint.TopEdge, -1f, true)]
+        public void Contact_UsesSelectedEdge(ContactPoint point, float y, bool expected)
+            => Assert.That(new PointContactRule(point).HasReached(y, 1f, 0f), Is.EqualTo(expected));
+        [TestCase(-1f)] [TestCase(float.NaN)] [TestCase(float.PositiveInfinity)]
+        public void InvalidDelta_Throws(float dt) => Assert.Throws<ArgumentOutOfRangeException>(() => FallRule.Advance(0f, 1f, dt));
     }
 }
