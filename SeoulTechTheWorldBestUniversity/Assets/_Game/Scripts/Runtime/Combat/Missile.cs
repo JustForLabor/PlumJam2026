@@ -13,6 +13,7 @@ namespace Game.Combat
     ///   ① 목표가 없거나 죽었으면 ITargetProvider.TryGetFrontmost로 다시 고른다(복귀 중에도 매 프레임 → 적이 나타나면 즉시 추격).
     ///   ② 목표가 없으면 WaitingPosition으로 복귀 비행. 도착하면 host.Requeue(Power)(대기 자리가 차 있으면 소멸) 후 종료.
     ///   ③ 목표가 있으면 Homing 규칙으로 선회·전진(2D, z 무시). 속도 = MissileSpeedRatioPerSec × 전장 높이(매 프레임 읽음).
+    ///      전장 높이가 0 이하·NaN·무한대면 숨기지 않고 InvalidOperationException(Layout 쪽 오류).
     ///   ④ 도착하면 ReceiveHit(Power) → MissileHit 규칙: 이미 죽은 적이면 목표만 비우고 계속(다음 Step에서 재지정),
     ///      이월이면 Power = Overflow로 바로 다음 목표(없으면 소멸, 복귀하지 않음), 그 밖은 소멸.
     /// 진행 방향으로 회전한다(스프라이트는 회전 0일 때 위(+Y)를 향한다고 가정, 출격 방향은 위).
@@ -54,6 +55,7 @@ namespace Game.Combat
         /// </summary>
         /// <param name="dt">경과 시간(초). scaled dt</param>
         /// <exception cref="ArgumentOutOfRangeException">dt가 0 미만이거나 NaN·무한대</exception>
+        /// <exception cref="InvalidOperationException">전장 높이(IPlayfield.BattlefieldWorld.height)가 0 이하·NaN·무한대</exception>
         public bool Step(float dt)
         {
             if (!(dt >= 0f) || float.IsInfinity(dt))
@@ -69,7 +71,8 @@ namespace Game.Combat
             CombatConfig config = host.Config;
             Vector3 position = transform.position;
             Vector3 goal = target != null ? target.Position : host.WaitingPosition;
-            float speed = Mathf.Max(0f, config.MissileSpeedRatioPerSec * host.Field.BattlefieldWorld.height);
+            // 비율은 CombatConfig.OnValidate가 0보다 크게 보장한다.
+            float speed = config.MissileSpeedRatioPerSec * ReadBattlefieldHeight();
             HomingStep step = Homing.Step(position.x, position.y, headingDeg, goal.x, goal.y,
                                           speed, config.MissileTurnDegPerSec, config.ArriveDistance, dt);
             headingDeg = step.HeadingDeg;
@@ -112,6 +115,17 @@ namespace Game.Combat
         {
             target = host.Targets.TryGetFrontmost(out ITarget next) && IsAlive(next) ? next : null;
             return target != null;
+        }
+
+        // 미사일 속도의 기준. 0 이하면 미사일이 멈추고 NaN·무한대면 위치가 망가지므로 값이 생기는 곳(Layout)의 오류로 막는다.
+        private float ReadBattlefieldHeight()
+        {
+            float height = host.Field.BattlefieldWorld.height;
+            if (!(height > 0f) || float.IsInfinity(height))
+                throw new InvalidOperationException(
+                    $"[Combat] 전장 높이(IPlayfield.BattlefieldWorld.height)가 {height}입니다. 미사일 속도를 정하려면 0보다 큰 유한한 값이어야 합니다. " +
+                    "Layout 계산 전이거나 FireController의 playfield(PlayfieldBounds) 연결 오류입니다.");
+            return height;
         }
 
         private void ResetState()
