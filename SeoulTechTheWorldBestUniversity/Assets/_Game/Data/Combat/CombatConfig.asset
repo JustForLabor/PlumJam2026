@@ -24,3 +24,4 @@ MonoBehaviour:
   baseDamage: 1
   baseDamagePerUpgradeLevel: 1
   multiplierByLevel: 01000000020000000400000008000000100000002000000040000000
+  carryOverByDefault: 1
