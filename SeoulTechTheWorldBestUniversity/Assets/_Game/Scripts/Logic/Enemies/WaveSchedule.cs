@@ -44,7 +44,7 @@ namespace Game.Enemies
 
         public WaveRules Rules { get; }
         public bool IsRunning { get; private set; }
-        /// <summary>Start 뒤 흐른 시간(초). 멈춰 있으면 0.</summary>
+        /// <summary>일정표 시각(초). Start 때 시작 웨이브의 시작 시각(1웨이브면 0)에서 출발해 Tick만큼 흐른다. 멈춰 있으면 0.</summary>
         public double Elapsed { get; private set; }
         /// <summary>마지막으로 WaveStarted를 낸 웨이브(라운드 밖 0). Start·Tick이 끝난 뒤에는 Rules.WaveAt(Elapsed)와 같다.</summary>
         public int Wave { get; private set; }
@@ -53,10 +53,21 @@ namespace Game.Enemies
 
         /// <summary>새 라운드를 0초부터 시작한다(진행 중이던 일정은 버린다). 0초 항목인 1웨이브 WaveStarted와 첫 스폰을 바로 output에 넣는다.</summary>
         /// <exception cref="ArgumentNullException">output이 null</exception>
-        public void Start(List<WaveEvent> output)
+        public void Start(List<WaveEvent> output) => Start(output, 1);
+
+        /// <summary>
+        /// 새 라운드를 startWave 웨이브의 시작 시각(Rules.WaveStartSeconds)부터 시작한다. 그 앞 웨이브는 건너뛰고(WaveStarted·스폰 없음),
+        /// startWave의 WaveStarted와 그 시각 항목을 바로 output에 넣는다. Elapsed는 일정표 시각이라 WaveStartSeconds(startWave)에서 출발한다.
+        /// 개발 빌드의 시작 웨이브 점프(보스·후반 확인)용. startWave = 1이면 Start(output)과 같다.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">output이 null</exception>
+        /// <exception cref="ArgumentOutOfRangeException">startWave가 1 미만</exception>
+        public void Start(List<WaveEvent> output, int startWave)
         {
             if (output == null) throw new ArgumentNullException(nameof(output));
+            if (startWave < 1) throw new ArgumentOutOfRangeException(nameof(startWave), startWave, "시작 웨이브는 1 이상이어야 합니다.");
             Reset(); IsRunning = true;
+            Wave = startWave - 1; Elapsed = Rules.WaveStartSeconds(startWave);
             Drain(output);
         }
 
