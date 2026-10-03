@@ -1,5 +1,6 @@
 using System;
 using Game.Common;
+using UnityEditor;
 using UnityEngine;
 
 public sealed class PoolProbe : MonoBehaviour, IPoolable
@@ -8,6 +9,17 @@ public sealed class PoolProbe : MonoBehaviour, IPoolable
     public bool ActiveOnGet, ActiveOnRelease;
     public void OnPoolGet() { Gets++; ActiveOnGet = gameObject.activeInHierarchy; }
     public void OnPoolRelease() { Releases++; ActiveOnRelease = gameObject.activeInHierarchy; }
+}
+
+public sealed class PoolOwnerProbe : MonoBehaviour
+{
+    private ComponentPool<PoolProbe> pool;
+    public void Configure(PoolProbe prefab)
+    {
+        pool = new ComponentPool<PoolProbe>(prefab, transform);
+        pool.Get(); pool.Get(); pool.Get();
+    }
+    private void OnDestroy() => pool?.Dispose();
 }
 
 public static class VerifyComponentPool
@@ -60,7 +72,29 @@ public static class VerifyComponentPool
             // Consumers without IPoolable are supported too.
             using (var plain = new ComponentPool<Transform>(template.transform, root.transform, 1))
             { var item = plain.Get(); plain.Release(item); Check(plain.CountInactive == 1, "Plain component"); }
-            return "PASS T07: validation, distinct prewarm, callback order, pose, reuse, foreign/double return, active growth, retention cap, ReleaseAll, Clear, IDisposable and plain Component.";
+            using (var destroyedReturn = new ComponentPool<PoolProbe>(prefab, root.transform))
+            {
+                var doomed = destroyedReturn.Get(); destroyedReturn.Get(); destroyedReturn.Get();
+                UnityEngine.Object.DestroyImmediate(doomed.gameObject);
+                Throws<InvalidOperationException>(() => destroyedReturn.Release(doomed));
+                destroyedReturn.ReleaseAll();
+                Check(destroyedReturn.CountActive == 0 && destroyedReturn.CountInactive == 2, "Destroyed ReleaseAll: 0 active, 2 inactive");
+            }
+            var disposeRoot = new GameObject("T07 destroyed Dispose");
+            var destroyedDispose = new ComponentPool<PoolProbe>(prefab, disposeRoot.transform);
+            var storage = disposeRoot.transform.GetChild(0).gameObject;
+            var doomedDispose = destroyedDispose.Get(); var survivorA = destroyedDispose.Get(); var survivorB = destroyedDispose.Get();
+            UnityEngine.Object.DestroyImmediate(doomedDispose.gameObject);
+            SessionState.SetInt("PlumJam.T07.SurvivorA", survivorA.gameObject.GetInstanceID());
+            SessionState.SetInt("PlumJam.T07.SurvivorB", survivorB.gameObject.GetInstanceID());
+            SessionState.SetInt("PlumJam.T07.Storage", storage.GetInstanceID());
+            destroyedDispose.Dispose(); destroyedDispose.Dispose();
+            Check(destroyedDispose.CountActive == 0 && destroyedDispose.CountInactive == 0, "Destroyed Dispose counts");
+            Check(survivorA.Releases == 0 && survivorB.Releases == 0, "Dispose must not invoke return hooks");
+            UnityEngine.Object.Destroy(disposeRoot);
+            // Keep active actors in the personal scene for the subsequent Play-stop teardown check.
+            var owner = new GameObject("T07 Play-stop owner"); owner.AddComponent<PoolOwnerProbe>().Configure(prefab);
+            return "PASS T07: existing lifecycle/pose/reuse/foreign/double return/cap/Clear checks, destroyed ReleaseAll (active=0, inactive=2), destroyed Dispose (twice, no return hooks). Three active actors remain for Play-stop verification.";
         }
         finally
         {
@@ -68,5 +102,12 @@ public static class VerifyComponentPool
             UnityEngine.Object.Destroy(root);
             UnityEngine.Object.Destroy(template);
         }
+    }
+    public static string VerifyDeferredDestruction()
+    {
+        if (!Application.isPlaying) throw new Exception("Run after another Play frame.");
+        foreach (var key in new[] { "SurvivorA", "SurvivorB", "Storage" })
+            Check(EditorUtility.InstanceIDToObject(SessionState.GetInt("PlumJam.T07." + key, 0)) == null, "Dispose destroyed " + key);
+        return "PASS T07: both remaining active actors and storage root destroyed on the next frame.";
     }
 }
