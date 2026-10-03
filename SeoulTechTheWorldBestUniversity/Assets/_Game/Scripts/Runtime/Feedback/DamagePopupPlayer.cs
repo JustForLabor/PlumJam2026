@@ -72,6 +72,37 @@ namespace Game.Feedback
             RequireNoneDestroyed();
 
             float scale = DamagePopupMath.Scale(killingBlow, settings.PopupKillScale, settings.PopupScale);
+            Vector2 offset = settings.PopupOffset;
+            float jitter = DamagePopupMath.JitterX(UnityEngine.Random.value, settings.PopupJitterX);
+            var start = new Vector3(position.x + offset.x + jitter, position.y + offset.y, position.z);
+            Color color = killingBlow ? settings.PopupKillColor : settings.PopupColor;
+            return Spawn(start, damage, color, scale, null);
+        }
+
+        /// <summary>치명타 숫자("CRIT 12")를 position(CriticalHit 위치 = 포대 대기 위치) 위에 띄운다. 색·배율·오프셋·글자는 설정의 crit 값, 흩뜨림 없음.</summary>
+        /// <param name="position">CriticalHit의 위치</param>
+        /// <param name="damage">치명타가 실린 미사일 위력(1 이상)</param>
+        /// <returns>띄웠으면 true. 동시 상한이거나 popupScale 0이라 생략했으면 false</returns>
+        /// <exception cref="ArgumentOutOfRangeException">damage가 1 미만, 설정 값이 범위 밖</exception>
+        /// <exception cref="InvalidOperationException">Show와 같음</exception>
+        public bool ShowCritical(Vector3 position, int damage)
+        {
+            RequireInitialized();
+            if (settings == null)
+                throw new InvalidOperationException(
+                    $"[Feedback] DamagePopupPlayer({name})가 FeedbackSettings에 묶이지 않았습니다. FeedbackDirector의 damagePopups 칸에 이 컴포넌트를 연결하세요.");
+            if (damage < 1)
+                throw new ArgumentOutOfRangeException(nameof(damage), damage, "[Feedback] DamagePopupPlayer.ShowCritical: damage는 1 이상이어야 합니다(CriticalHit의 위력).");
+            RequireNoneDestroyed();
+
+            float scale = DamagePopupMath.Scale(true, settings.CritPopupScale, settings.PopupScale);
+            Vector2 offset = settings.CritPopupOffset;
+            var start = new Vector3(position.x + offset.x, position.y + offset.y, position.z);
+            return Spawn(start, damage, settings.CritPopupColor, scale, settings.CritPopupPrefix);
+        }
+
+        private bool Spawn(Vector3 start, int damage, Color color, float scale, string prefix)
+        {
             // popupScale 0 = 끔과 같음(Feedback 문서 '세기 배율'). 보이지 않는 숫자로 상한을 채우지 않게 꺼내지 않는다.
             if (scale <= 0f)
                 return false;
@@ -79,17 +110,12 @@ namespace Game.Feedback
             if (!DamagePopupMath.CanShow(active.Count, maxActive))
                 return false;
 
-            Vector2 offset = settings.PopupOffset;
-            float jitter = DamagePopupMath.JitterX(UnityEngine.Random.value, settings.PopupJitterX);
-            var start = new Vector3(position.x + offset.x + jitter, position.y + offset.y, position.z);
-            Color color = killingBlow ? settings.PopupKillColor : settings.PopupColor;
-
             DamagePopup popup = pool.Get(start, Quaternion.identity);
             popup.Finished += onFinished;
             active.Add(popup);
             try
             {
-                popup.Show(damage, color, scale, settings.PopupLifetime, settings.PopupRise);
+                popup.Show(damage, color, scale, settings.PopupLifetime, settings.PopupRise, prefix);
             }
             catch
             {

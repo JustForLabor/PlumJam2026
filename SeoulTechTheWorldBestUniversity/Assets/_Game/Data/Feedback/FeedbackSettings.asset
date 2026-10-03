@@ -52,4 +52,11 @@ MonoBehaviour:
   popupColor: {r: 1, g: 1, b: 1, a: 1}
   popupKillColor: {r: 1, g: 0.85, b: 0.2, a: 1}
   popupKillScale: 1.3
+  critPopupPrefix: 'CRIT '
+  critPopupColor: {r: 1, g: 0.35, b: 0.2, a: 1}
+  critPopupScale: 1.6
+  critPopupOffset: {x: 0, y: 0.8}
+  critTrauma: 0.2
+  critSfxPitch: 1.6
+  critSfxVolume: 1
   scrollSpeed: 0.6
