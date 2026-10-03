@@ -1,0 +1,27 @@
+{
+    "assets":  {
+                   "sampleRate":  44100,
+                   "pcmBits":  16,
+                   "MenuBgmSeconds":  20,
+                   "BattleBgmSeconds":  15,
+                   "battleRms":  0.11657553553994816,
+                   "sourceLoopEndpoints":  0,
+                   "peak":  0.649993896484375,
+                   "channels":  2,
+                   "menuRms":  0.12620101703853373
+               },
+    "play":  "PASS: Menu/Battle output; both loop seams; pause playback advances; start/menu/GameOver/restart; subscriptions",
+    "editMode":  {
+                     "failed":  0,
+                     "skipped":  0,
+                     "total":  576,
+                     "passed":  576
+                 },
+    "normalConsoleErrors":  0,
+    "base":  "f4d9eb6",
+    "click":  "PASS: UiClick actual playback, disabled unsubscribe, reenabled single listener",
+    "date":  "2026-10-04",
+    "normalConsoleWarnings":  0,
+    "duplicateMetaGuids":  0,
+    "noManager":  "PASS: T21 buttons/start and static BGM/SFX ignore absent manager"
+}
