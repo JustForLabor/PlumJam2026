@@ -10,6 +10,8 @@ namespace Game.Feedback
     ///   Cover라 로컬에서 영역의 긴 변이 스프라이트 한 변이 되고, 여기서 타일을 coverMargin만큼 더 키워(ScrollMath.CoverScale)
     ///   변마다 긴 변 × coverMargin(열 폭 9유닛 → 0.45유닛)이 남게 한다. 카메라 셰이크(최대 0.3유닛)에 가장자리가 보이지 않게 하려는 여유(Layout 문서 5%).
     /// 타일의 localPosition·localScale은 이 컴포넌트가 정한다(인스펙터 값은 덮어씀). 정렬(Sorting Layer Background)·스프라이트는 씬 몫.
+    /// 타일은 영역보다 커서(Cover + 교대로 아래로 빠짐) 전장 아래(포탑 줄·그리드)까지 내려온다. 그래서 씬에서 타일의 Mask Interaction을
+    /// Visible Inside Mask로 두고, 전장 아래 경계에서 위쪽만 덮는 SpriteMask(MainScene Feedback/BackgroundMask)로 자른다.
     /// scaled 시간(Time.deltaTime): 일시정지·히트스톱 때 같이 멈춘다. 속도는 월드 유닛/초라 부모 크기(Cover 배율)로 나눠 로컬 거리로 바꾼다.
     /// 속도·켜기/끄기는 FeedbackDirector가 Bind한 FeedbackSettings에서 매 프레임 읽고, 묶이지 않았으면(개인 씬) 자기 인스펙터 값을 쓴다(끄기 없음).
     /// 타일 연결 누락·스프라이트 없음·잘못된 배치와 잘못된 인스펙터 수치는 Awake에서 LogError 후 꺼지고, 그 뒤 다시 켜지면 InvalidOperationException.
