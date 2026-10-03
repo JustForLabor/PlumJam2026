@@ -8,10 +8,11 @@ using UnityEngine;
 namespace Game.Combat
 {
     /// <summary>
-    /// 발사 타이머·대기열 구동, 탄약 소모·발사·출격, 미사일 일괄 구동, Combat 이벤트 발행(Raise는 여기서만).
-    /// 매 프레임(Update): ①~③ 타이머 만료 → 발사(탄약 소모 → 대기열·발사 이벤트, T09)
+    /// 발사 버튼 최소 간격·대기열 구동, 탄약 소모·발사·출격, 미사일 일괄 구동, Combat 이벤트 발행(Raise는 여기서만).
+    /// 발사(①~③ 탄약 소모 → 대기열·발사 이벤트, T09)는 발사 버튼(FireNowRequested)으로만 한다(10/4 T42: 자동 발사 타이머 삭제).
+    /// 매 프레임(Update): 최소 간격 경과 누적
     ///   → ④ 출격: 화면 안에 적이 있으면 LaunchQueue.Tick으로 꺼내 풀에서 미사일을 받아 WaitingPosition에서 Launch(T12)
-    ///   → ⑤ 활성 미사일을 역순으로 Step, 끝난 미사일은 풀 반환(T12) → 즉시 발사 가능 여부 변화 알림.
+    ///   → ⑤ 활성 미사일을 역순으로 Step, 끝난 미사일은 풀 반환(T12) → 발사 버튼 가능 여부 변화 알림.
     /// RoundStarted·Menu 진입 때 대기열을 비우고 날아가는 미사일을 모두 풀에 돌려준다.
     /// GameOver·Paused에서는 Step하지 않으므로 미사일은 그 자리에 멈춰 있다.
     /// Playing이어도 Time.deltaTime이 0(히트스톱)인 프레임은 출격(④)·미사일 Step(⑤)을 포함해 아무것도 구동하지 않는다.
@@ -51,7 +52,7 @@ namespace Game.Combat
 
         private readonly List<Missile> flying = new List<Missile>();
         private ComponentPool<Missile> pool;
-        private FireTimer timer;
+        private FireCooldown cooldown;
         private LaunchQueue queue;
         private IAmmoSource ammo;
         private IPowerFormula formula;
@@ -59,7 +60,7 @@ namespace Game.Combat
         private IPlayfield field;
         private IUpgradeQuery upgradeQuery;
 
-        private bool initialized;         // Awake 연결 검증을 통과해 timer·queue·pool을 만들었는지
+        private bool initialized;         // Awake 연결 검증을 통과해 cooldown·queue·pool을 만들었는지
         private bool carryOverEnabled;
         private bool playing;
         private int notifiedWaiting;      // 마지막으로 MissileQueueChanged에 실은 값
@@ -67,42 +68,14 @@ namespace Game.Combat
 
         // 아래 공개·내부 멤버는 모두 초기화 전·검증 실패 상태에서 InvalidOperationException(RequireInitialized).
 
-        /// <summary>발사 간격(초). 강화·스킬로 런타임 변경 가능하고 RoundStarted 때 config 값으로 돌아간다.</summary>
-        /// <exception cref="InvalidOperationException">초기화 전·검증 실패</exception>
-        /// <exception cref="ArgumentOutOfRangeException">(set) 0 이하 또는 NaN(FireTimer)</exception>
-        public float Interval
-        {
-            get
-            {
-                RequireInitialized();
-                return timer.Interval;
-            }
-            set
-            {
-                RequireInitialized();
-                timer.Interval = value;
-            }
-        }
-
-        /// <summary>다음 자동 발사까지 남은 시간. HUD 게이지 폴링·늦게 켜진 HUD의 초기값용.</summary>
-        /// <exception cref="InvalidOperationException">초기화 전·검증 실패</exception>
-        public float Remaining
-        {
-            get
-            {
-                RequireInitialized();
-                return timer.Remaining;
-            }
-        }
-
-        /// <summary>즉시 발사 가능 여부. 늦게 켜진 HUD의 초기값용(변화는 FireNowAvailabilityChanged).</summary>
+        /// <summary>발사 버튼 가능 여부(최소 간격). 늦게 켜진 HUD의 초기값용(변화는 FireNowAvailabilityChanged).</summary>
         /// <exception cref="InvalidOperationException">초기화 전·검증 실패</exception>
         public bool CanFireNow
         {
             get
             {
                 RequireInitialized();
-                return timer.CanFireNow;
+                return cooldown.CanFireNow;
             }
         }
 
@@ -208,7 +181,7 @@ namespace Game.Combat
                 return;
             }
 
-            timer = new FireTimer(config.FireInterval, config.MinManualInterval);
+            cooldown = new FireCooldown(config.MinManualInterval);
             queue = new LaunchQueue(config.LaunchInterval, config.MaxWaiting);
             pool = new ComponentPool<Missile>(missilePrefab, poolRoot != null ? poolRoot : transform,
                                               Mathf.Clamp(missilePrewarm, 0, MissilePoolMaxSize), MissilePoolMaxSize);
@@ -258,15 +231,16 @@ namespace Game.Combat
 
             // 히트스톱·일시정지(deltaTime 0)에는 아무것도 구동하지 않는다(10/3 결정: 멈춘 동안은 아무것도 안 함).
             // 출격(④)은 냉각이 끝나 있으면 LaunchQueue.Tick(0)으로도 꺼내지므로 반드시 건너뛴다.
-            // 발사 타이머는 Remaining > 0이라 Tick(0)으로 만료되지 않으므로 함께 건너뛰어도 결과가 같다.
+            // 최소 간격 경과는 Tick(0)이면 그대로라 함께 건너뛰어도 결과가 같다.
             float dt = Time.deltaTime;
             if (dt == 0f) return;
 
-            if (timer.Tick(dt)) Fire();
+            // 경과 시간만 누적한다. 발사는 발사 버튼(OnFireNowRequested)으로만 한다(10/4 T42).
+            cooldown.Tick(dt);
             LaunchNext(dt);
             StepMissiles(dt);
 
-            // 최소 간격이 지나 즉시 발사가 가능해진 것 등 시간 흐름으로 생긴 변화를 알린다.
+            // 최소 간격이 지나 발사 버튼이 가능해진 것 등 시간 흐름으로 생긴 변화를 알린다.
             NotifyFireNowIfChanged();
         }
 
@@ -283,8 +257,8 @@ namespace Game.Combat
         }
 
         /// <summary>
-        /// 새 라운드: 이월 강화 레벨 읽기(음수면 아무것도 바꾸기 전에 예외) → 대기열 비움·미사일 전부 반환 → 간격 복원 →
-        /// 타이머 Restart(바로 즉시 발사 가능, 10/3 결정) → 이월 여부 캐시 →
+        /// 새 라운드: 이월 강화 레벨 읽기(음수면 아무것도 바꾸기 전에 예외) → 대기열 비움·미사일 전부 반환 →
+        /// 최소 간격 Restart(바로 발사 가능, 10/3 결정) → 이월 여부 캐시 →
         /// 초기값 2종(MissileQueueChanged(0)·FireNowAvailabilityChanged(true))을 변화와 무관하게 재발행.
         /// UI는 RoundStarted를 구독하지 않고 이 2종으로 초기화한다. RoundStarted 다음에 StateChanged(→Playing)가 온다.
         /// </summary>
@@ -295,12 +269,11 @@ namespace Game.Combat
 
             queue.Clear();
             ReleaseAllMissiles();
-            timer.Interval = config.FireInterval;
-            timer.Restart();
+            cooldown.Restart();
             carryOverEnabled = carryOver;
 
             notifiedWaiting = queue.Count;
-            notifiedCanFireNow = timer.CanFireNow;
+            notifiedCanFireNow = cooldown.CanFireNow;
             EventManager.RaiseMissileQueueChanged(notifiedWaiting);
             EventManager.RaiseFireNowAvailabilityChanged(notifiedCanFireNow);
         }
@@ -317,15 +290,15 @@ namespace Game.Combat
             return config.CarryOverByDefault || level > 0;
         }
 
-        // UI 즉시 발사 버튼. Playing이 아니거나 최소 간격이 안 지났으면 무시한다.
+        // UI 발사 버튼(발사의 유일한 경로). Playing이 아니거나 최소 간격이 안 지났으면 무시한다.
         private void OnFireNowRequested()
         {
-            if (!playing || !timer.TryFireNow()) return;
+            if (!playing || !cooldown.TryFireNow()) return;
             Fire();
         }
 
         /// <summary>
-        /// 발사 1회. 타이머는 호출 전에 이미 Reset됐다(Tick 만료 또는 TryFireNow).
+        /// 발사 1회. 최소 간격은 호출 전에 이미 Reset됐다(TryFireNow).
         /// 탄약 소모 성공 → 위력 → 대기열(가득 차면 큰 쪽만 남음) / 실패 → 불발.
         /// 발행 순서: Fired 또는 Misfired → (MissileDiscarded) → MissileQueueChanged(바뀐 때만) → FireNowAvailabilityChanged(바뀐 때만).
         /// </summary>
@@ -433,7 +406,7 @@ namespace Game.Combat
         // 발사 직후에는 보통 false가 되고, 최소 간격이 0이면 true 그대로라 발행하지 않는다.
         private void NotifyFireNowIfChanged()
         {
-            bool canFire = timer.CanFireNow;
+            bool canFire = cooldown.CanFireNow;
             if (canFire == notifiedCanFireNow) return;
             notifiedCanFireNow = canFire;
             EventManager.RaiseFireNowAvailabilityChanged(canFire);
