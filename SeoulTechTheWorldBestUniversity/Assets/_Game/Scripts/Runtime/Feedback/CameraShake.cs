@@ -9,6 +9,7 @@ namespace Game.Feedback
     /// 오프셋 = Perlin(-1~1) × trauma² × shakeMaxOffset × shakeIntensity, x·y는 서로 다른 노이즈 줄에서 샘플한다.
     /// unscaled 시간이라 히트스톱(timeScale 0) 중에도 흔들림·감쇠가 이어진다. 일시정지·메뉴에서 멈추려면 Clear를 부른다(FeedbackDirector 몫).
     /// trauma 계산은 Logic의 TraumaShake가 하고, 여기서는 노이즈 샘플과 transform 적용만 한다.
+    /// 수치 4개는 FeedbackDirector가 Bind한 FeedbackSettings에서 매 프레임 읽고, 묶이지 않았으면(개인 씬) 자기 인스펙터 값을 쓴다.
     /// </summary>
     public sealed class CameraShake : MonoBehaviour
     {
@@ -16,6 +17,7 @@ namespace Game.Feedback
         private const float NoiseRowX = 0.37f;
         private const float NoiseRowY = 9.71f;
 
+        [Header("Bind 전(개인 씬)에만 쓰는 값. 묶이면 FeedbackSettings 값")]
         [Tooltip("trauma 1일 때 최대 이동(월드 유닛). Layout 배경 여유 5%(0.45유닛)보다 작게")]
         [Min(0f)] [SerializeField] private float shakeMaxOffset = 0.3f;
         [Tooltip("세기 배율. 0 = 끔과 같음, 2 이하 권장")]
@@ -26,6 +28,7 @@ namespace Game.Feedback
         [Min(0f)] [SerializeField] private float traumaDecayPerSec = 1.6f;
 
         private TraumaShake _shake;
+        private FeedbackSettings _settings;
         private Vector3 _restPosition;
         private bool _offsetApplied;
 
@@ -38,6 +41,18 @@ namespace Game.Feedback
                 RequireInitialized();
                 return _shake.Trauma;
             }
+        }
+
+        /// <summary>
+        /// 최대 이동·세기·노이즈 속도·감쇠를 이 설정에서 읽게 한다(FeedbackDirector가 런타임 복사본을 넘김).
+        /// 참조만 저장하므로 Awake 전에 불러도 된다(Director와의 Awake 순서는 보장되지 않음). 다시 부르면 새 설정으로 바꾼다.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">settings가 null</exception>
+        public void Bind(FeedbackSettings settings)
+        {
+            if (settings == null)
+                throw new ArgumentNullException(nameof(settings), "[Feedback] CameraShake.Bind: settings가 null입니다.");
+            _settings = settings;
         }
 
         /// <summary>
@@ -80,15 +95,12 @@ namespace Game.Feedback
             RestorePosition();
         }
 
-        // 플레이 중 인스펙터에서 감쇠율을 바꾸면 바로 반영한다(나머지 값은 LateUpdate에서 매번 읽음).
-        private void OnValidate()
-        {
-            if (_shake != null)
-                _shake.DecayPerSecond = traumaDecayPerSec;
-        }
-
         private void LateUpdate()
         {
+            // 수치는 매 프레임 읽어 플레이 중 변경(인스펙터·설정 복사본)이 바로 반영된다.
+            // Unity null 비교라 Director가 파괴돼 설정 복사본이 사라지면 자기 인스펙터 값으로 돌아간다.
+            bool bound = _settings != null;
+            _shake.DecayPerSecond = bound ? _settings.TraumaDecayPerSec : traumaDecayPerSec;
             _shake.Tick(Time.unscaledDeltaTime);
             if (_shake.Trauma <= 0f)
             {
@@ -97,8 +109,9 @@ namespace Game.Feedback
                 return;
             }
 
-            float t = _shake.NoiseTime * shakeFrequency;
-            float maxOffset = shakeMaxOffset * shakeIntensity;
+            // 세기 배율은 trauma가 아니라 최대 이동에 곱한다(trauma² 곡선과 1 클램프는 그대로).
+            float t = _shake.NoiseTime * (bound ? _settings.ShakeFrequency : shakeFrequency);
+            float maxOffset = bound ? _settings.ShakeMaxOffset * _settings.ShakeIntensity : shakeMaxOffset * shakeIntensity;
             float x = _shake.Offset(SampleNoise(NoiseRowX, t), maxOffset);
             float y = _shake.Offset(SampleNoise(NoiseRowY, t), maxOffset);
             transform.localPosition = new Vector3(_restPosition.x + x, _restPosition.y + y, _restPosition.z);
