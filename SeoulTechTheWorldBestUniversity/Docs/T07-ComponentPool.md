@@ -52,3 +52,4 @@ unity command run_script --format json -- --file AgentScripts/VerificationSessio
 - 개인 검증 오브젝트의 OnDestroy에서 Dispose를 호출하도록 구성. 활성 항목 3개를 남긴 상태로 Play 정지 후 Console 오류·경고 0.
 - 기존 검증 전체 PASS. 검증 씬·에셋은 저장하지 않으며, Play 정지와 함께 잔여 검증 오브젝트도 제거됨.
 - 제품 수정은 ComponentPool.cs의 ReleaseAll/Dispose/주석으로 제한. Get·Release·사전 생성·maxSize 및 공개 API는 유지.
+- 최신 main d8930d1(T09 병합) 반영 후 EditMode 전체 361/361 통과. 위 Play 검증을 같은 기준에서 다시 통과했고 Play 정지 후 오류·경고 0을 재확인했다.
