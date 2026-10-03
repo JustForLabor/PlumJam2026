@@ -17,6 +17,9 @@ namespace Game.Craft
     /// Locked = true이면 새 제스처를 무시하고 진행 중 제스처를 취소한다. 풀어도 이미 누르고 있던 손가락은 다시 눌러야 한다.
     /// Playing 여부는 보지 않는다. 상태에 따른 잠금은 CraftGridView가 Locked로 한다(명세).
     /// 에디터(UNITY_EDITOR)에서는 방향키(Keyboard.current)도 Swiped를 낸다(키 1번 = 1회, Locked면 무시).
+    /// 잘못된 설정은 건너뛰지 않고 InvalidOperationException으로 드러낸다(스와이프가 조용히 안 먹는 상태를 만들지 않음):
+    ///   ISwipeArea.CellWorldSize가 0 이하·NaN·무한대(ISwipeArea 구현 오류) → CraftGridView 확인.
+    ///   화면 → 월드 변환 결과가 NaN·무한대 → worldCamera 설정 확인.
     /// </summary>
     public sealed class SwipeInput : MonoBehaviour
     {
@@ -36,7 +39,6 @@ namespace Game.Craft
         private ISwipeArea swipeArea;
         private Pointer gesturePointer;   // 제스처를 시작한 포인터. Pointer.current가 다른 장치로 바뀌면 취소한다.
         private bool locked;
-        private bool warnedCellSize;      // CellWorldSize가 잘못됐다는 경고를 이미 냈는지(값이 정상으로 돌아오면 다시 낼 수 있음)
 
         /// <summary>제스처 1회당 1번(에디터 방향키는 키 1번당 1번). 핸들러 예외는 EventManager.Invoke로 격리된다.</summary>
         public event Action<Direction> Swiped;
@@ -102,8 +104,7 @@ namespace Game.Craft
                 return;
             }
 
-            float cellSize = swipeArea.CellWorldSize;
-            if (!IsValidCellSize(cellSize)) return;
+            float cellSize = ReadCellWorldSize();
             Vector2 world = ScreenToWorld(pointer.position.ReadValue());
             if (gesture.TryUpdate(world.x, world.y, minDistanceCells * cellSize, dominanceRatio, out Direction dir))
                 EventManager.Invoke(Swiped, dir);
@@ -131,28 +132,35 @@ namespace Game.Craft
             return eventSystem != null && eventSystem.IsPointerOverGameObject();
         }
 
-        // 직교 카메라(CameraFitter)라 x·y는 깊이와 무관하지만, 원근 카메라여도 판 평면(이 오브젝트의 z)에 맞도록 깊이를 넘긴다.
+        /// <summary>직교 카메라(CameraFitter)라 x·y는 깊이와 무관하지만, 원근 카메라여도 판 평면(이 오브젝트의 z)에 맞도록 깊이를 넘긴다.</summary>
+        /// <exception cref="InvalidOperationException">변환 결과가 NaN·무한대(카메라 설정 오류)</exception>
         private Vector2 ScreenToWorld(Vector2 screen)
         {
             float depth = transform.position.z - worldCamera.transform.position.z;
-            return worldCamera.ScreenToWorldPoint(new Vector3(screen.x, screen.y, depth));
+            Vector2 world = worldCamera.ScreenToWorldPoint(new Vector3(screen.x, screen.y, depth));
+            if (!IsFinite(world.x) || !IsFinite(world.y))
+                throw new InvalidOperationException(
+                    $"[Craft] SwipeInput: 화면 좌표 {screen}를 월드로 바꾼 결과가 {world}(NaN·무한대)입니다. " +
+                    $"worldCamera({worldCamera.name})의 설정(Orthographic Size·투영·Viewport Rect·카메라와 판의 z 거리)과 CameraFitter를 확인하세요.");
+            return world;
         }
 
-        // CellWorldSize가 0 이하·NaN·무한대이면(CraftGridView 초기화 전 등) 최소 거리를 정할 수 없으므로 판정하지 않는다.
-        private bool IsValidCellSize(float cellSize)
+        /// <summary>
+        /// 최소 거리 = minDistanceCells × 칸 크기라 칸 크기가 잘못되면 판정 기준 자체가 없다.
+        /// 건너뛰면 스와이프가 조용히 안 먹으므로 예외로 드러낸다.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">CellWorldSize가 0 이하·NaN·무한대(ISwipeArea 구현 오류)</exception>
+        private float ReadCellWorldSize()
         {
-            if (cellSize > 0f && !float.IsInfinity(cellSize))
-            {
-                warnedCellSize = false;
-                return true;
-            }
-            if (!warnedCellSize)
-            {
-                warnedCellSize = true;
-                Debug.LogWarning($"[Craft] SwipeInput: area.CellWorldSize가 {cellSize}라 스와이프를 판정하지 않습니다(0보다 큰 유한한 값이어야 함).", this);
-            }
-            return false;
+            float cellSize = swipeArea.CellWorldSize;
+            if (!(cellSize > 0f) || float.IsInfinity(cellSize))
+                throw new InvalidOperationException(
+                    $"[Craft] SwipeInput: area.CellWorldSize가 {cellSize}입니다. 0보다 큰 유한한 값이어야 합니다. " +
+                    "ISwipeArea 구현 오류이므로 연결된 CraftGridView의 CellWorldSize(칸 크기·앵커 스케일 계산, 초기화 순서)를 확인하세요.");
+            return cellSize;
         }
+
+        private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
         private void CancelGesture()
         {

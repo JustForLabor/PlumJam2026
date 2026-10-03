@@ -14,7 +14,10 @@ namespace Game.Craft
         /// <summary>월드 좌표가 판 영역 안인지. SwipeInput은 제스처 시작점(누른 지점)에만 묻는다(누른 뒤 판 밖으로 나가도 제스처는 이어진다).</summary>
         bool ContainsWorldPoint(Vector2 world);
 
-        /// <summary>앵커 스케일을 반영한 칸 1개의 월드 크기. 최소 거리 = minDistanceCells × 이 값. 0 이하·NaN·무한대이면 SwipeInput은 판정하지 않는다.</summary>
+        /// <summary>
+        /// 앵커 스케일을 반영한 칸 1개의 월드 크기. 최소 거리 = minDistanceCells × 이 값.
+        /// SwipeInput이 읽을 때(제스처 추적 중 매 프레임) 항상 0보다 큰 유한한 값이어야 한다. 0 이하·NaN·무한대면 구현 오류로 보고 SwipeInput이 InvalidOperationException을 던진다.
+        /// </summary>
         float CellWorldSize { get; }
     }
 }
