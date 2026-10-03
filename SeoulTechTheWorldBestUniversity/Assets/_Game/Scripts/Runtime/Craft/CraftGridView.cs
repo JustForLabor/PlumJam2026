@@ -52,7 +52,11 @@ namespace Game.Craft
         private bool[] _spawnedCells;
         private bool[] _mergedCells;
 
+        private TileView[] _slideNext;
+        private bool[] _slideMoved;
+
         private bool _playing;
+        private bool _standaloneStarted;
         private bool _suppressSync;
         private bool _syncPending;
         private float _slideRemaining;
@@ -112,6 +116,8 @@ namespace Game.Craft
 
             int cellCount = _grid.Width * _grid.Height;
             _views = new TileView[cellCount];
+            _slideNext = new TileView[cellCount];
+            _slideMoved = new bool[cellCount];
             _spawnedCells = new bool[cellCount];
             _mergedCells = new bool[cellCount];
             Prewarm(cellCount);
@@ -139,9 +145,17 @@ namespace Game.Craft
 
         private void OnEnable()
         {
+            // Awake 검증에 실패했는데 누가 다시 켠 경우: 구독하지 않아 아무것도 구동하지 않는다.
+            if (_grid == null)
+                return;
             EventManager.RoundStarted += OnRoundStarted;
             EventManager.StateChanged += OnStateChanged;
             EventManager.EnemyKilled += OnEnemyKilled;
+
+            // 게임 도중 다시 켜지면 꺼져 있던 동안의 StateChanged를 못 받았으므로 현재 상태를 한 번 읽는다(10/3 결정, Combat과 같은 방식).
+            // 씬 시작 때는 GameManager가 아직 Boot라 false이고 이후 StateChanged로 갱신된다. 개인 씬(standalonePlay)은 Start 이후 Playing 취급.
+            GameManager manager = GameManager.Instance;
+            _playing = standalonePlay ? _standaloneStarted : manager != null && manager.State == GameState.Playing;
         }
 
         private void OnDisable()
@@ -149,12 +163,14 @@ namespace Game.Craft
             EventManager.RoundStarted -= OnRoundStarted;
             EventManager.StateChanged -= OnStateChanged;
             EventManager.EnemyKilled -= OnEnemyKilled;
+            _playing = false;
         }
 
         private void Start()
         {
-            if (!standalonePlay)
+            if (!standalonePlay || _grid == null)
                 return;
+            _standaloneStarted = true;
             _playing = true;
             OnRoundStarted();
         }
@@ -267,8 +283,10 @@ namespace Game.Craft
         private void BeginSlide(IReadOnlyList<TileMove> moves)
         {
             int count = _views.Length;
-            var next = new TileView[count];
-            var moved = new bool[count];
+            TileView[] next = _slideNext;
+            bool[] moved = _slideMoved;
+            Array.Clear(next, 0, count);
+            Array.Clear(moved, 0, count);
 
             for (int i = 0; i < moves.Count; i++)
             {
@@ -293,6 +311,8 @@ namespace Game.Craft
                     next[i] = _views[i];
             }
 
+            // 두 버퍼를 맞바꿔 재사용한다(이동마다 배열을 새로 만들지 않음).
+            _slideNext = _views;
             _views = next;
             _slideRemaining = moveDuration;
             _syncPending = true;
