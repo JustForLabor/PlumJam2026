@@ -40,13 +40,6 @@ MonoBehaviour:
     description: "\uC2A4\uD0AC \uC81C\uC678\uB85C \uD310\uB9E4\uD558\uC9C0 \uC54A\uC74C(\uCD5C\uB300
       \uB808\uBCA8 0)"
     icon: {fileID: 0}
-  - id: 5
-    maxLevel: 2
-    costs: 3c00000096000000
-    displayName: "\uADF8\uB9AC\uB4DC \uD06C\uAE30"
-    description: "\uB2E4\uC74C \uB77C\uC6B4\uB4DC\uBD80\uD130 \uADF8\uB9AC\uB4DC
-      \uAC00\uB85C\xB7\uC138\uB85C +1(4\xD74 \u2192 6\xD76)"
-    icon: {fileID: 0}
   - id: 6
     maxLevel: 2
     costs: 190000003c000000
