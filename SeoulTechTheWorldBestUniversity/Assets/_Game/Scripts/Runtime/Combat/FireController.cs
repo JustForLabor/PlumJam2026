@@ -358,11 +358,11 @@ namespace Game.Combat
         /// <summary>
         /// 출격(④). 화면(전장) 안에 적이 있고 출격 간격이 지났으면 대기열 맨 앞을 꺼내
         /// 풀에서 받은 미사일을 WaitingPosition에서 Launch한다(Tick 1회에 최대 1발). 대기 수가 바뀌었으니 MissileQueueChanged.
-        /// 화면 안의 적만 고르는 것은 ITargetProvider 구현(C)이 보장한다.
+        /// 화면 안의 적만 고르는 것은 ITargetProvider 구현(C)이 보장한다. 계약 위반(true인데 null·파괴·죽음)은 FrontmostTarget이 예외로 막는다.
         /// </summary>
         private void LaunchNext(float dt)
         {
-            bool hasTarget = targetProvider.TryGetFrontmost(out _);
+            bool hasTarget = FrontmostTarget.TryGet(targetProvider, out _);
             if (!queue.Tick(dt, hasTarget, out int power)) return;
 
             Vector3 from = WaitingPosition;

@@ -124,10 +124,11 @@ namespace Game.Combat
             if (trail != null) trail.Clear();
         }
 
-        // 선두 적을 목표로 잡고 그 생애 번호를 기억한다. 살아 있는 목표를 얻었으면 true.
+        // 선두 적을 목표로 잡고 그 생애 번호를 기억한다. 목표를 얻었으면 true.
+        // true인데 대상이 null·파괴·죽음이면 ITargetProvider 계약 위반이라 FrontmostTarget이 예외를 낸다(조용히 '적 없음'으로 보지 않음).
         private bool Retarget()
         {
-            if (host.Targets.TryGetFrontmost(out ITarget next) && IsAlive(next))
+            if (FrontmostTarget.TryGet(host.Targets, out ITarget next))
             {
                 target = next;
                 targetSpawnId = next.SpawnId;

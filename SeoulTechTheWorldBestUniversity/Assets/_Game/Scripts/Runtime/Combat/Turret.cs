@@ -116,10 +116,11 @@ namespace Game.Combat
 
         // 선두 적이 있으면 그쪽, 없으면 정면(위, 각도 0)으로 돌린다(2D, Z축).
         // barrel 스프라이트는 회전 0일 때 위(+Y)를 향한다고 가정한다.
+        // true인데 대상이 null·파괴·죽음이면 ITargetProvider 계약 위반이라 FrontmostTarget이 예외를 낸다.
         private void Aim()
         {
             float goal = 0f;
-            if (targetProvider.TryGetFrontmost(out ITarget target) && target != null)
+            if (FrontmostTarget.TryGet(targetProvider, out ITarget target))
                 goal = Vector2.SignedAngle(Vector2.up, target.Position - barrel.position);
             float angle = Mathf.MoveTowardsAngle(barrel.eulerAngles.z, goal, turretTurnDegPerSec * Time.deltaTime);
             barrel.rotation = Quaternion.Euler(0f, 0f, angle);
