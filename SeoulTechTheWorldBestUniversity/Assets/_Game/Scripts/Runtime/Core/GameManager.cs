@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Game.Core
@@ -14,6 +15,7 @@ namespace Game.Core
     ///   Paused·GameOver→Menu: MenuRequested → StateChanged
     /// Paused에서 Restart·Menu는 중도 포기라 RoundEnded가 없다(번 재화는 유지, 결과 화면 없음).
     /// 전환마다 히트스톱을 취소하고 timeScale을 맞춘다(Paused만 0, 나머지 1). 표에 없는 요청(같은 프레임 중복 포함)은 조용히 무시한다.
+    /// 전환 이벤트를 보내는 도중에 구독자가 다시 요청하면, 현재 전환의 이벤트가 모두 나간 뒤 들어온 순서대로 처리한다.
     /// </summary>
     [DefaultExecutionOrder(-100)]
     public sealed class GameManager : MonoBehaviour
@@ -24,6 +26,10 @@ namespace Game.Core
         [Tooltip("히트스톱 중 Time.timeScale. 0 = 완전 정지.")]
         [SerializeField] private float hitStopTimeScale = 0f;
 
+        private enum FlowRequest { Boot, Start, Pause, Resume, Restart, Menu, Defeat }
+
+        private readonly Queue<FlowRequest> pendingRequests = new Queue<FlowRequest>();
+        private bool dispatching;
         private HitStopTimer hitStop;
         private RoundStats roundStats;
 
@@ -83,8 +89,7 @@ namespace Game.Core
         {
             // 중복 인스턴스는 Destroy가 프레임 끝이라 Start가 불릴 수 있다.
             if (Instance != this || State != GameState.Boot) return;
-            GameState from = EnterState(GameState.Menu);
-            EventManager.RaiseStateChanged(from, GameState.Menu);
+            Submit(FlowRequest.Boot);
         }
 
         private void OnDestroy()
@@ -97,7 +102,7 @@ namespace Game.Core
         // 앱이 백그라운드로 가면 Paused. 복귀(false)는 아무것도 하지 않고 Paused인 채 ResumeRequested를 기다린다(10/3 결정).
         private void OnApplicationPause(bool paused)
         {
-            if (paused) Pause();
+            if (paused) Submit(FlowRequest.Pause);
         }
 
         private void OnApplicationFocus(bool hasFocus)
@@ -105,7 +110,7 @@ namespace Game.Core
 #if !UNITY_EDITOR
             // 포커스 상실도 Paused. 에디터에서는 다른 창을 누를 때마다 멈추지 않게 제외한다(10/3 결정).
             // OnApplicationPause와 함께 불려도 이미 Paused면 무시된다.
-            if (!hasFocus) Pause();
+            if (!hasFocus) Submit(FlowRequest.Pause);
 #endif
         }
 
@@ -129,50 +134,77 @@ namespace Game.Core
                 Time.timeScale = hitStopTimeScale;
         }
 
-        private void OnStartRequested()
+        private void OnStartRequested() => Submit(FlowRequest.Start);
+        private void OnPauseRequested() => Submit(FlowRequest.Pause);
+        private void OnResumeRequested() => Submit(FlowRequest.Resume);
+        private void OnRestartRequested() => Submit(FlowRequest.Restart);
+        private void OnMenuRequested() => Submit(FlowRequest.Menu);
+        private void OnPlayerDefeated() => Submit(FlowRequest.Defeat);
+
+        /// <summary>
+        /// 전환 요청 처리. 전환 이벤트를 보내는 도중(구독자가 그 자리에서 다시 요청한 경우)에 들어온 요청은 대기열에 넣고,
+        /// 현재 전환의 이벤트가 모두 나간 뒤 들어온 순서대로 처리한다(10/3 결정). 허용 여부는 처리하는 시점의 State로 판단한다.
+        /// </summary>
+        private void Submit(FlowRequest request)
         {
-            if (State == GameState.Menu) StartNewRound();
+            pendingRequests.Enqueue(request);
+            if (dispatching) return;
+            dispatching = true;
+            try
+            {
+                while (pendingRequests.Count > 0) Apply(pendingRequests.Dequeue());
+            }
+            finally
+            {
+                dispatching = false;
+                pendingRequests.Clear();
+            }
         }
 
-        private void OnRestartRequested()
+        private void Apply(FlowRequest request)
         {
-            // Paused에서 재시작은 중도 포기라 이전 라운드의 RoundEnded를 발행하지 않는다.
-            if (State == GameState.GameOver || State == GameState.Paused) StartNewRound();
+            switch (request)
+            {
+                case FlowRequest.Boot:
+                    if (State == GameState.Boot) Enter(GameState.Menu);
+                    break;
+                case FlowRequest.Start:
+                    if (State == GameState.Menu) StartNewRound();
+                    break;
+                case FlowRequest.Restart:
+                    // Paused에서 재시작은 중도 포기라 이전 라운드의 RoundEnded를 발행하지 않는다.
+                    if (State == GameState.GameOver || State == GameState.Paused) StartNewRound();
+                    break;
+                case FlowRequest.Resume:
+                    if (State == GameState.Paused) Enter(GameState.Playing);
+                    break;
+                case FlowRequest.Pause:
+                    if (State == GameState.Playing) Enter(GameState.Paused);
+                    break;
+                case FlowRequest.Menu:
+                    // Paused→Menu는 중도 포기라 RoundEnded를 발행하지 않는다.
+                    if (State == GameState.Paused || State == GameState.GameOver) Enter(GameState.Menu);
+                    break;
+                case FlowRequest.Defeat:
+                    if (State == GameState.Playing) EndRound();
+                    break;
+            }
         }
 
-        private void OnResumeRequested()
+        /// <summary>StateChanged만 발행하는 전환(Boot→Menu, 이어하기, 일시정지, 메뉴).</summary>
+        private void Enter(GameState next)
         {
-            if (State != GameState.Paused) return;
-            GameState from = EnterState(GameState.Playing);
-            EventManager.RaiseStateChanged(from, GameState.Playing);
+            GameState from = EnterState(next);
+            EventManager.RaiseStateChanged(from, next);
         }
 
-        private void OnPauseRequested() => Pause();
-
-        private void OnMenuRequested()
+        /// <summary>Playing→GameOver. 결과를 먼저 저장해 StateChanged(→GameOver) 구독자도 LastResult를 읽을 수 있게 한다.</summary>
+        private void EndRound()
         {
-            // Paused→Menu는 중도 포기라 RoundEnded를 발행하지 않는다.
-            if (State != GameState.Paused && State != GameState.GameOver) return;
-            GameState from = EnterState(GameState.Menu);
-            EventManager.RaiseStateChanged(from, GameState.Menu);
-        }
-
-        private void OnPlayerDefeated()
-        {
-            if (State != GameState.Playing) return;
-            // 결과를 먼저 저장해 StateChanged(→GameOver) 구독자도 LastResult를 읽을 수 있게 한다.
             LastResult = roundStats.Build();
             GameState from = EnterState(GameState.GameOver);
             EventManager.RaiseStateChanged(from, GameState.GameOver);
             EventManager.RaiseRoundEnded(LastResult);
-        }
-
-        /// <summary>Playing→Paused. 그 외 상태(이미 Paused 포함)에서는 무시한다.</summary>
-        private void Pause()
-        {
-            if (State != GameState.Playing) return;
-            GameState from = EnterState(GameState.Paused);
-            EventManager.RaiseStateChanged(from, GameState.Paused);
         }
 
         /// <summary>새 라운드: Playing 진입 → 집계 리셋 → RoundStarted → StateChanged(→Playing).</summary>
