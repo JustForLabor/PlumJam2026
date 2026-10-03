@@ -20,6 +20,9 @@ namespace Game.Combat
         [Tooltip("포대 위 대기 미사일 최대 수. 가득 차면 위력이 큰 쪽만 남는다. 0 = 상한 없음. 상점 강화로 늘릴 수 있음.")]
         [SerializeField] private int maxWaiting = 1;
 
+        [Tooltip("대기 미사일 칸 업그레이드(WaitingSlots) 1레벨당 늘어나는 칸 수. 상한 = maxWaiting + 레벨 × 이 값(maxWaiting 0 = 상한 없음은 그대로).")]
+        [SerializeField] private int waitingSlotsPerLevel = 1;
+
         [Tooltip("대기 슬롯 0 위치 = 포대 위치 + 이 값(월드 유닛).")]
         [SerializeField] private Vector2 waitingOffset = new Vector2(0f, 0.6f);
 
@@ -59,6 +62,7 @@ namespace Game.Combat
         public float MinManualInterval => minManualInterval;
         public float LaunchInterval => launchInterval;
         public int MaxWaiting => maxWaiting;
+        public int WaitingSlotsPerLevel => waitingSlotsPerLevel;
         public Vector2 WaitingOffset => waitingOffset;
         public float WaitingSlotSpacing => waitingSlotSpacing;
         public float MissileSpeedRatioPerSec => missileSpeedRatioPerSec;
@@ -78,6 +82,7 @@ namespace Game.Combat
             minManualInterval = Mathf.Max(0f, minManualInterval);
             launchInterval = Mathf.Max(0f, launchInterval);
             maxWaiting = Mathf.Max(0, maxWaiting);
+            waitingSlotsPerLevel = Mathf.Max(0, waitingSlotsPerLevel);
             waitingSlotSpacing = Mathf.Max(0f, waitingSlotSpacing);
             missileSpeedRatioPerSec = Mathf.Max(0.01f, missileSpeedRatioPerSec);
             missileTurnDegPerSec = Mathf.Max(1f, missileTurnDegPerSec);
