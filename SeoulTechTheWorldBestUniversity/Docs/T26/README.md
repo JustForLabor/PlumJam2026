@@ -4,12 +4,12 @@
 
 ## B에게 전달할 BGM
 
-| BgmId | 클립 경로 | 길이·템포 | 개인 씬 entry volume |
+| BgmId | 클립 경로 | 길이·템포 | entry volume |
 | --- | --- | --- | --- |
 | Menu = 1 | Assets/_Game/Art/T26/Audio/MenuBgm.wav | 20초·96 BPM | 0.65 |
 | Battle = 2 | Assets/_Game/Art/T26/Audio/BattleBgm.wav | 15초·128 BPM | 0.65 |
 
-두 곡 모두 stereo 44.1kHz PCM16 원본, Streaming/Vorbis(quality 0.75) 임포트, 원본 피크 약 0.65로 여유를 둔다. AudioManager의 bgms에 위 두 항목을 연결하면 된다. Feedback.prefab·SfxLibrary·AudioManager 소스는 이번 Task에서 수정하지 않는다. 연결 예시는 개인 씬 `Assets/Scenes/Scene_goes00_T26.unity`와 `AgentScripts/BuildT26.cs`에 있다. MainScene의 실제 연결은 B/A가 수행한다.
+두 곡 모두 stereo 44.1kHz PCM16 원본, Streaming/Vorbis(quality 0.75) 임포트, 원본 피크 약 0.65로 여유를 둔다. `Feedback.prefab`의 AudioManager.bgms에는 Menu·Battle이 각각 볼륨 0.65로 연결되어 있다(B의 T35, 커밋 `490005c`, PR #31로 main에 병합). MainScene의 Feedback 인스턴스는 이 연결을 상속한다. 기존 개인 씬 연결 예시는 `Assets/Scenes/Scene_goes00_T26.unity`와 `AgentScripts/BuildT26.cs`에 있다.
 
 `BgmStateRelay`는 UIRoot에서 Menu 진입 → `AudioManager.PlayBgm(BgmId.Menu)`, RoundStarted → `PlayBgm(BgmId.Battle)`을 호출한다. 일시정지·게임오버는 현재 곡을 유지하고, 재활성화 시 실제 GameManager 상태를 읽는다. 페이드 0.5초·루프·음량·음소거는 AudioManager 책임이다.
 
@@ -29,3 +29,14 @@
 - AudioManager 없는 T21 개인 씬에서 `VerifyT26.NoManager`: 버튼 클릭·라운드 시작 및 static BGM/SFX 호출 정상, 오류 없음.
 - 전체 EditMode 576/576 PASS. 정상 Play 종료 후 컴파일 오류·Console 오류·경고 0. 전체 meta GUID 중복 없음.
 - 검증은 Unity 출력 파형/샘플 위치를 측정한다. Android 실기기 스피커 청취와 최종 믹싱은 별도다. 시각 화면 구성 변경은 없다.
+
+## T17 First Playable BGM 연결 후 검증 (2026-10-04)
+
+T17 First Playable 플레이 테스트 도중, 메인 Bgm과 전투bgm이 재생되지 않는 오류를 찾아 해당 오류를 수정하고, 다른 오류가 발생했는지 검수까지 완료하였음.
+
+원인은 `Feedback.prefab`의 `bgms: []`로, AudioManager가 곡을 찾지 못해 경고 후 무음으로 처리한 것이다. 연결 수정은 B의 T35(PR #31)에 포함되어 있으며, 이 문서는 후속 검증 결과를 기록한다.
+
+- 프리팹의 두 클립 참조가 실제 AudioClip으로 해석되고, BgmId.Menu = 1·Battle = 2와 entry volume 0.65가 일치함을 확인했다.
+- MainScene에서 메뉴 진입 시 MenuBgm 재생, 실제 시작 버튼 클릭 시 BattleBgm 전환, 일시정지(timeScale = 0) 중 재생 샘플 진행, 메뉴 복귀 시 MenuBgm 전환을 확인했다.
+- 두 곡의 `AudioSource.GetOutputData`에서 비영 출력 파형을 측정했다. 단순 연결 확인을 넘어 Unity 오디오 재생 경로를 검증했다.
+- 해당 플레이 검증과 Play 종료에서 새 Console 오류·경고 0건, 컴파일 오류 0건을 확인했다. 검수 범위는 위 BGM 흐름이며 전체 게임의 무결함을 의미하지 않는다. Android 실기기 청취는 수행하지 않았다.
