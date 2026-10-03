@@ -1,6 +1,6 @@
 # T16 — HUD·일시정지
 
-Notion의 T16 입력·작업 내용·출력·완료 기준과 UI 인터페이스(10/3 최신)를 구현했다. 메뉴·결과 화면은 T21, 조작 안내는 T26, 실제 발사·스킬은 A의 Combat 범위다.
+Notion의 T16 입력·작업 내용·출력·완료 기준과 UI 인터페이스를 구현했다. 메뉴·결과 화면은 T21, 조작 안내는 T26, 실제 발사·스킬은 A의 Combat 범위다.
 
 ## 산출물과 연결
 
@@ -14,6 +14,8 @@ UIScreenRouter는 `UiScreenRules.Resolve`에 따라 CanvasGroup만 조절한다.
 
 UI는 RoundStarted를 구독하지 않는다. HealthChanged·WaveStarted·LoadedLevelChanged·FireTimerReset 등 소유 모듈의 초기값 발행을 받는다. 장전 레벨 0에서는 PowerOf를 호출하지 않으며, IPowerFormula.Changed에서 현재 레벨의 숫자를 다시 계산한다. 숫자는 Core NumberFormat.Compact를 사용한다.
 
+UiScreen·UiAction의 enum 숫자는 모두 명시하며 기존 값은 변경하거나 재사용하지 않는다(10/4 공통 규칙).
+
 UiActionButton은 *Requested 이벤트만 보낸다. 상태에 따른 허용·Time.timeScale은 GameManager가 소유한다. FireGauge는 scaled deltaTime, 불발 색 점멸은 unscaled 시간을 사용한다. ISkillStatus를 연결하지 않은 스킬 버튼은 쿨타임 없이 요청을 보낸다.
 
 ## 개인 씬 조작
@@ -24,7 +26,7 @@ UiActionButton은 *Requested 이벤트만 보낸다. 상태에 따른 허용·Ti
 
 ## 검증 (2026-10-04 KST)
 
-- 최신 main c852415의 T07 수정 포함. ComponentPool.cs의 Git blob이 main과 동일하다.
+- main 34c7e03(10/4 CombatConfig 기본 에셋 포함)과 T05 a5ff044(검사 제거·고지 유지) 반영. T07 수정 포함. ComponentPool.cs의 Git blob이 main과 동일하다.
 - UiScreenRulesTests 6개·FireGaugeTests 11개, 전체 EditMode 378/378 통과(실패·건너뜀 0).
 - 실제 frameCount 진행 확인 후 Views: 하트 재사용·빈 색, 장전 0~7·위력 변경, 보스 문구, 대기 숨김/표시, 발사 가능 여부, 네 상태 매핑, 숨긴 상태의 이벤트 수신, RoundStarted 미구독, 단일 요청·점멸·EventSystem 1개 확인.
 - GaugePaused → 다른 프레임 → GaugeResume → GaugeExpired: scaled 시간 0일 때 정지, 재개 후 3초→0, 점멸 색 복원 확인.
