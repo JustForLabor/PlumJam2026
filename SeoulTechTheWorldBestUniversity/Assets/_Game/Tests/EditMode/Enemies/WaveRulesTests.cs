@@ -5,9 +5,9 @@ namespace Game.Enemies.Tests
 {
     public sealed class WaveRulesTests
     {
-        // 10/4 결정 기본값: 기본 HP 4 → w + 3, 적 수 10에서 5웨이브마다 +5, 60(W51)에서 상한.
-        [TestCase(1, 4, 10)] [TestCase(5, 8, 10)] [TestCase(6, 9, 15)] [TestCase(10, 13, 15)] [TestCase(11, 14, 20)]
-        [TestCase(15, 18, 20)] [TestCase(16, 19, 25)] [TestCase(20, 23, 25)] [TestCase(50, 53, 55)] [TestCase(51, 54, 60)] [TestCase(100, 103, 60)]
+        // 10/4 결정 기본값: 기본 HP 4 → round(4 × 1.1^(w−1))(웨이브당 복리 10%), 적 수 10에서 5웨이브마다 +5, 60(W51)에서 상한.
+        [TestCase(1, 4, 10)] [TestCase(5, 6, 10)] [TestCase(6, 6, 15)] [TestCase(10, 9, 15)] [TestCase(11, 10, 20)]
+        [TestCase(15, 15, 20)] [TestCase(16, 17, 25)] [TestCase(20, 24, 25)] [TestCase(50, 427, 55)] [TestCase(51, 470, 60)] [TestCase(100, 50111, 60)]
         public void DefaultCurve_HpAndCount(int wave, int hp, int count)
         {
             var rules = Rules();
@@ -62,9 +62,34 @@ namespace Game.Enemies.Tests
             }
         }
 
-        [TestCase(3, 0.5f, 2, 4)] [TestCase(5, 0.5f, 2, 8)] [TestCase(4, 0f, 99, 4)] [TestCase(10, 0.1f, 6, 15)] [TestCase(1, 0.25f, 3, 2)]
+        [TestCase(3, 0.5f, 2, 4)] [TestCase(5, 0.5f, 2, 8)] [TestCase(2, 0.5f, 3, 4)] [TestCase(4, 0f, 99, 4)] [TestCase(10, 0.1f, 6, 16)] [TestCase(1, 0.25f, 3, 2)]
         public void Hp_RoundsHalfToEven_LikeEnemyInit(int baseHp, float growth, int wave, int expected)
             => Assert.That(Rules(growth: growth).HpAt(baseHp, wave), Is.EqualTo(expected));
+
+        // 복리라 기본 HP 1·10%여도 약 233웨이브에서 int를 넘는다. double로 계산해 넘치지 않고 int 상한에서 멈춘다.
+        [TestCase(1, 232)] [TestCase(1, 500)] [TestCase(1, int.MaxValue)] [TestCase(int.MaxValue, 2)]
+        public void Compound_LargeWave_SaturatesWithoutOverflow(int baseHp, int wave)
+        {
+            int hp = Rules().HpAt(baseHp, wave);
+            Assert.That(hp, Is.GreaterThan(1));
+            if (wave >= 500 || baseHp == int.MaxValue) Assert.That(hp, Is.EqualTo(int.MaxValue));
+        }
+
+        [Test] public void Compound_IsMonotonicAndExactAtSmallWaves()
+        {
+            var rules = Rules();
+            int previous = 0;
+            for (int w = 1; w <= 500; w++)
+            {
+                int hp = rules.HpAt(1000, w);
+                Assert.That(hp, Is.GreaterThanOrEqualTo(previous), $"wave {w}");
+                previous = hp;
+            }
+            // 0.1f를 인스펙터 값(0.1)으로 쓰므로 1000 × 1.1^(w−1)과 같다: 1100, 1210, 1331, 1464.1 → 1464.
+            Assert.That(rules.HpAt(1000, 2), Is.EqualTo(1100));
+            Assert.That(rules.HpAt(1000, 4), Is.EqualTo(1331));
+            Assert.That(rules.HpAt(1000, 5), Is.EqualTo(1464));
+        }
 
         [Test] public void HugeValues_Saturate()
         {
@@ -150,7 +175,7 @@ namespace Game.Enemies.Tests
 
         private static double Below(double value) => BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(value) - 1);
 
-        internal static WaveRules Rules(float waveSeconds = 30f, float growth = 0.25f, int baseCount = 10, int stepWaves = 5,
+        internal static WaveRules Rules(float waveSeconds = 30f, float growth = 0.1f, int baseCount = 10, int stepWaves = 5,
             int step = 5, int maxCount = 60, int bossEvery = 10, float bossRatio = 0.5f)
             => new WaveRules(waveSeconds, growth, baseCount, stepWaves, step, maxCount, bossEvery, bossRatio);
     }
