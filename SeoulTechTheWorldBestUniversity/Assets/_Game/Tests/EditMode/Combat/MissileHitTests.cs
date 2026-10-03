@@ -9,13 +9,10 @@ namespace Game.Tests.CombatTests
     {
         [TestCase(true)]
         [TestCase(false)]
-        public void Resolve_DeadTargetDefaultResult_RetargetsWithSamePower(bool carryOverEnabled)
+        public void Resolve_DeadTargetDefaultResult_ThrowsArgument(bool carryOverEnabled)
         {
-            // 이미 죽은 적의 ReceiveHit은 default(Damage 0)를 돌려준다.
-            MissileHitOutcome outcome = MissileHit.Resolve(carryOverEnabled, 8, default(HitResult), out int nextPower);
-
-            Assert.That(outcome, Is.EqualTo(MissileHitOutcome.Retarget));
-            Assert.That(nextPower, Is.EqualTo(8));
+            // 이미 죽은 적의 ReceiveHit은 default(Damage 0)를 돌려준다. Missile은 살아 있는 목표에만 맞히므로 들어오면 호출 쪽 오류다.
+            Assert.Throws<ArgumentException>(() => MissileHit.Resolve(carryOverEnabled, 8, default(HitResult), out _));
         }
 
         [Test]
@@ -70,7 +67,8 @@ namespace Game.Tests.CombatTests
         [TestCase(-1)]
         public void Resolve_PowerBelowOne_ThrowsArgumentOutOfRange(int power)
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => MissileHit.Resolve(true, power, default(HitResult), out _));
+            // hit는 정상 결과로 두어 power 검사만 본다.
+            Assert.Throws<ArgumentOutOfRangeException>(() => MissileHit.Resolve(true, power, HitRule.Resolve(1, 1), out _));
         }
     }
 }

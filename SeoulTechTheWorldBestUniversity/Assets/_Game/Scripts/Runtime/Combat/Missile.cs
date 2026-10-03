@@ -14,8 +14,9 @@ namespace Game.Combat
     ///   ② 목표가 없으면 WaitingPosition으로 복귀 비행. 도착하면 host.Requeue(Power)(대기 자리가 차 있으면 소멸) 후 종료.
     ///   ③ 목표가 있으면 Homing 규칙으로 선회·전진(2D, z 무시). 속도 = MissileSpeedRatioPerSec × 전장 높이(매 프레임 읽음).
     ///      전장 높이가 0 이하·NaN·무한대면 숨기지 않고 InvalidOperationException(Layout 쪽 오류).
-    ///   ④ 도착하면 ReceiveHit(Power) → MissileHit 규칙: 이미 죽은 적이면 목표만 비우고 계속(다음 Step에서 재지정),
-    ///      이월이면 Power = Overflow로 바로 다음 목표(없으면 소멸, 복귀하지 않음), 그 밖은 소멸.
+    ///   ④ 도착하면 ReceiveHit(Power) → MissileHit 규칙: 이월이면 Power = Overflow로 바로 다음 목표(없으면 소멸, 복귀하지 않음),
+    ///      그 밖은 소멸. ①에서 살아 있는 목표만 남기고 그 사이 다른 코드가 끼지 않으므로 ReceiveHit은 살아 있는 목표에만 불린다.
+    ///      그래도 Damage가 1 미만이면 ITarget 구현의 계약 위반이라 InvalidOperationException.
     /// 진행 방향으로 회전한다(스프라이트는 회전 0일 때 위(+Y)를 향한다고 가정, 출격 방향은 위).
     /// 소리·효과는 내지 않는다(Feedback이 이벤트로 처리).
     /// </summary>
@@ -55,7 +56,9 @@ namespace Game.Combat
         /// </summary>
         /// <param name="dt">경과 시간(초). scaled dt</param>
         /// <exception cref="ArgumentOutOfRangeException">dt가 0 미만이거나 NaN·무한대</exception>
-        /// <exception cref="InvalidOperationException">전장 높이(IPlayfield.BattlefieldWorld.height)가 0 이하·NaN·무한대</exception>
+        /// <exception cref="InvalidOperationException">
+        /// 전장 높이(IPlayfield.BattlefieldWorld.height)가 0 이하·NaN·무한대, 또는 살아 있는 목표의 ReceiveHit 결과 Damage가 1 미만(ITarget 계약 위반)
+        /// </exception>
         public bool Step(float dt)
         {
             if (!(dt >= 0f) || float.IsInfinity(dt))
@@ -85,15 +88,19 @@ namespace Game.Combat
                 return false;
             }
 
-            // ④
-            HitResult hit = target.ReceiveHit(Power);
+            // ④ ①에서 살아 있는 목표만 남겼고 그 뒤 피격까지 다른 코드가 끼지 않으므로 ReceiveHit은 살아 있는 목표에만 불린다.
+            // 피격 이벤트에서 이 미사일이 풀에 반환되면 target·Power가 비워지므로 메시지용으로 먼저 잡아 둔다.
+            ITarget struck = target;
+            int power = Power;
+            HitResult hit = struck.ReceiveHit(power);
+            if (hit.Damage < 1)
+                throw new InvalidOperationException(
+                    $"[Combat] 살아 있는 목표 {struck}의 ReceiveHit({power})이 Damage {hit.Damage}를 돌려줬습니다. " +
+                    "ITarget 구현(Enemies)은 IsAlive가 true면 HitRule.Resolve 결과(Damage ≥ 1)를 돌려줘야 합니다. IsAlive와 ReceiveHit이 같은 HP를 보는지 확인하세요.");
             // 피격 이벤트 처리 중에 라운드가 다시 시작되는 등으로 이미 풀에 반환됐으면(host가 비워짐) 더 하지 않는다.
             if (host == null) return false;
-            switch (MissileHit.Resolve(host.CarryOverEnabled, Power, hit, out int nextPower))
+            switch (MissileHit.Resolve(host.CarryOverEnabled, power, hit, out int nextPower))
             {
-                case MissileHitOutcome.Retarget:
-                    target = null;
-                    return true;
                 case MissileHitOutcome.CarryOver:
                     Power = nextPower;
                     return Retarget();
