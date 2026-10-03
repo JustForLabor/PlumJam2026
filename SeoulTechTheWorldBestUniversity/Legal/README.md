@@ -11,16 +11,15 @@
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File AgentScripts/PrepareLegalNotices.ps1
 unity command recompile --format json
-unity command run_script --format json -- --file AgentScripts/VerifyAssetLicenses.cs
 unity command run_script --format json -- --file AgentScripts/VerifyT05Art.cs
 ```
 
 `PrepareLegalNotices.ps1`은 글꼴의 보존된 원본 고지와 설치된 패키지 최상위 LICENSE/NOTICE를 그대로 복제하고 통합 문서·SHA256 manifest를 갱신합니다. 이것은 새 에셋의 사용 허가를 자동 판정하는 기능은 아닙니다. 최초 Roboto NOTICE는 글꼴 옆에 보존하여 clean checkout에서도 재생성할 수 있습니다.
 
-Unity 메뉴 `Tools/PlumJam/Validate asset licenses`로 양성 검사를 실행할 수 있습니다. 실제 빌드도 `IPreprocessBuildWithReport`에서 같은 검사를 수행합니다. `VerifyAssetLicenses.cs`는 추가로 한 고지를 잠시 변조하여 거부 여부를 확인하고 finally에서 원본 바이트를 복원합니다.
+A 결정(2026-10-04)에 따라 빌드 전 라이선스 검사 코드, 이를 호출하는 검증 스크립트와 검증 메뉴를 제거했습니다. 원본 라이선스·통합 고지·SHA256 manifest와 고지 갱신 스크립트는 유지합니다.
 
 ## 배포 확인
 
-빌드 전 자동 검사가 통과해야 합니다. 최종 플랫폼 빌드에서는 `StreamingAssets/Legal`의 포함을 확인하세요. 이번 작업에서는 배포 입력 파일을 검증했으며 Android APK를 새로 빌드하거나 배포하지 않았습니다.
+최종 플랫폼 빌드에서는 `StreamingAssets/Legal`의 포함을 확인하세요. 이번 작업에서는 배포 입력 파일을 검증했으며 Android APK를 새로 빌드하거나 배포하지 않았습니다.
 
 유효한 Unity 엔진 라이선스라는 계약 조건은 파일 해시 검사로 확인할 수 없습니다. 과거 git 이력에는 제거 전 EmojiOne이 남아 있으므로 수정 전 커밋을 배포하지 마세요. git 이력 변경·강제 푸시는 수행하지 않았습니다.
