@@ -208,23 +208,39 @@ namespace Game.Combat
         }
 
         /// <summary>
-        /// 새 라운드: 대기열 비움·미사일 전부 반환 → 간격 복원 → 타이머 Restart(바로 즉시 발사 가능, 10/3 결정) → 이월 강화 캐시 →
+        /// 새 라운드: 이월 강화 레벨 읽기(음수면 아무것도 바꾸기 전에 예외) → 대기열 비움·미사일 전부 반환 → 간격 복원 →
+        /// 타이머 Restart(바로 즉시 발사 가능, 10/3 결정) → 이월 강화 캐시 →
         /// 초기값 3종(FireTimerReset·MissileQueueChanged(0)·FireNowAvailabilityChanged(true))을 변화와 무관하게 재발행.
         /// UI는 RoundStarted를 구독하지 않고 이 3종으로 초기화한다. RoundStarted 다음에 StateChanged(→Playing)가 온다.
         /// </summary>
+        /// <exception cref="InvalidOperationException">IUpgradeQuery.GetLevel(CarryOver)가 음수</exception>
         private void OnRoundStarted()
         {
+            bool carryOver = ReadCarryOverEnabled();
+
             queue.Clear();
             ReleaseAllMissiles();
             timer.Interval = config.FireInterval;
             timer.Restart();
-            CarryOverEnabled = upgradeQuery != null && upgradeQuery.GetLevel(UpgradeId.CarryOver) > 0;
+            CarryOverEnabled = carryOver;
 
             notifiedWaiting = queue.Count;
             notifiedCanFireNow = timer.CanFireNow;
             EventManager.RaiseFireTimerReset(timer.Interval);
             EventManager.RaiseMissileQueueChanged(notifiedWaiting);
             EventManager.RaiseFireNowAvailabilityChanged(notifiedCanFireNow);
+        }
+
+        // 이월 강화를 샀는지. upgrades를 비웠으면 강화 레벨 0(이월 꺼짐). 음수 레벨은 숨기지 않고 IUpgradeQuery 구현 오류로 막는다.
+        private bool ReadCarryOverEnabled()
+        {
+            if (upgradeQuery == null) return false;
+            int level = upgradeQuery.GetLevel(UpgradeId.CarryOver);
+            if (level < 0)
+                throw new InvalidOperationException(
+                    $"[Combat] IUpgradeQuery.GetLevel(CarryOver)가 {level}입니다. 강화 레벨은 0 이상이어야 합니다(구매하지 않았으면 0). " +
+                    "FireController의 upgrades에 연결한 구현(MetaService)을 확인하세요.");
+            return level > 0;
         }
 
         // UI 즉시 발사 버튼. Playing이 아니거나 최소 간격이 안 지났으면 무시한다.
