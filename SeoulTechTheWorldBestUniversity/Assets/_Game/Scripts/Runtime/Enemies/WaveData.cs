@@ -13,8 +13,8 @@ namespace Game.Enemies
         [Header("웨이브")]
         [Tooltip("웨이브 길이(초). 라운드 시작 = 1웨이브, 경계 시각은 다음 웨이브. 웨이브는 끝나지 않는다.")]
         [Min(0.01f)] public float WaveSeconds = 30f;
-        [Tooltip("웨이브당 일반 적 HP 증가율. HP(w) = round(기본 HP × (1 + 증가율 × (w−1))). 낙하 속도는 바뀌지 않는다.")]
-        [Min(0f)] public float HpGrowthPerWave = 0.25f;
+        [Tooltip("웨이브당 일반 적 HP 복리 증가율(0.1 = 웨이브마다 10%). HP(w) = round(기본 HP × (1 + 증가율)^(w−1)). 낙하 속도는 바뀌지 않는다.")]
+        [Min(0f)] public float HpGrowthPerWave = 0.1f;
         [Tooltip("1웨이브 적 수.")]
         [Min(1)] public int BaseCount = 10;
         [Tooltip("적 수가 늘어나는 웨이브 간격.")]

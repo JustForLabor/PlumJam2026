@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: WaveDefault
   m_EditorClassIdentifier: 
   WaveSeconds: 30
-  HpGrowthPerWave: 0.25
+  HpGrowthPerWave: 0.1
   BaseCount: 10
   CountStepWaves: 5
   CountStep: 5
