@@ -5,11 +5,11 @@ namespace Game.Core
     /// <summary>
     /// 게임 상태와 Time.timeScale의 유일한 소유자(허용된 싱글톤 2개 중 하나).
     /// RoundStats를 생성·소유해 라운드 결과를 집계한다(Seconds는 Playing일 때만 scaled dt로 늘어난다).
-    /// 상태는 UI 요청 이벤트·PlayerDefeated로만 바뀌고 공개 전환 메서드는 없다. 전환 표(요청 → 발행):
+    /// 상태는 UI 요청 이벤트·PlayerDefeated·앱 일시정지로만 바뀌고 공개 전환 메서드는 없다. 전환 표(요청 → 발행):
     ///   Boot→Menu: Start 자동 → StateChanged
     ///   Menu→Playing: StartRequested, GameOver·Paused→Playing: RestartRequested → 새 라운드(RoundStarted → StateChanged)
     ///   Paused→Playing: ResumeRequested(이어하기) → StateChanged
-    ///   Playing→Paused: PauseRequested → StateChanged
+    ///   Playing→Paused: PauseRequested·앱 일시정지·포커스 상실(에디터 제외) → StateChanged. 앱 복귀는 ResumeRequested를 기다린다.
     ///   Playing→GameOver: PlayerDefeated → StateChanged → RoundEnded(LastResult)
     ///   Paused·GameOver→Menu: MenuRequested → StateChanged
     /// Paused에서 Restart·Menu는 중도 포기라 RoundEnded가 없다(번 재화는 유지, 결과 화면 없음).
@@ -92,6 +92,21 @@ namespace Game.Core
             if (Instance != this) return;
             Instance = null;
             Time.timeScale = 1f;
+        }
+
+        // 앱이 백그라운드로 가면 Paused. 복귀(false)는 아무것도 하지 않고 Paused인 채 ResumeRequested를 기다린다(10/3 결정).
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) Pause();
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+#if !UNITY_EDITOR
+            // 포커스 상실도 Paused. 에디터에서는 다른 창을 누를 때마다 멈추지 않게 제외한다(10/3 결정).
+            // OnApplicationPause와 함께 불려도 이미 Paused면 무시된다.
+            if (!hasFocus) Pause();
+#endif
         }
 
         private void Update()
