@@ -20,6 +20,14 @@ namespace Game.Enemies.Tests
         }
         [Test] public void Reset_Stops() { var s=Make(); s.Start(); s.Reset(); var o=new List<BasicSpawn>(); s.Tick(10,o); Assert.That(o,Is.Empty); }
         [TestCase(-1f)] [TestCase(float.NaN)] public void BadDt_Throws(float dt) => Assert.Throws<ArgumentOutOfRangeException>(()=>Make().Tick(dt,new List<BasicSpawn>()));
+        [Test] public void InvalidSettings_RejectBeforeSpawning()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(()=>new SpawnSchedule(0,0.08f,3,new Random()));
+            Assert.Throws<ArgumentOutOfRangeException>(()=>new SpawnSchedule(2,0.5f,3,new Random()));
+            Assert.Throws<ArgumentOutOfRangeException>(()=>new SpawnSchedule(2,0.08f,0,new Random()));
+            Assert.Throws<ArgumentNullException>(()=>new SpawnSchedule(2,0.08f,3,null));
+            Assert.Throws<ArgumentNullException>(()=>Make().Tick(0,null));
+        }
         private static SpawnSchedule Make() => new SpawnSchedule(2,0.08f,3,new Random(123));
     }
 }

@@ -20,7 +20,10 @@ namespace Game.Enemies
         public SpawnSchedule(float interval, float margin, int count, Random random)
         {
             FallRule.Finite(interval, nameof(interval)); FallRule.NonNegative(margin, nameof(margin));
-            if (interval <= 0f || margin >= 0.5f || count < 1 || random == null) throw new ArgumentException("Invalid spawn settings.");
+            if (interval <= 0f) throw new ArgumentOutOfRangeException(nameof(interval));
+            if (margin >= 0.5f) throw new ArgumentOutOfRangeException(nameof(margin));
+            if (count < 1) throw new ArgumentOutOfRangeException(nameof(count));
+            if (random == null) throw new ArgumentNullException(nameof(random));
             this.interval = interval; this.margin = margin; this.count = count; this.random = random;
         }
         public void Start() { IsRunning = true; remaining = 0d; }

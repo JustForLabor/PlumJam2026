@@ -47,5 +47,25 @@ public static class VerifyT14
         EventManager.RaisePauseRequested();EventManager.RaiseMenuRequested();Require(registry.Alive.Count==0,"menu clears actors");
         return new{success=true,checks=4,frame=Time.frameCount};
     }
+    public static object ResolutionTiming()
+    {
+        EventManager.RaiseStartRequested(); EventManager.RaisePauseRequested();
+        var spawner=UnityEngine.Object.FindFirstObjectByType<EnemySpawner>();
+        var field=UnityEngine.Object.FindFirstObjectByType<PlayfieldBounds>();
+        var data=AssetDatabase.LoadAssetAtPath<EnemyData>("Assets/_Game/Data/Enemies/NormalEnemy.asset");
+        Rect bounds=field.BattlefieldWorld;
+        float start=bounds.yMax+bounds.height*0.08f;
+        var enemy=spawner.Spawn(data,new Vector3(bounds.center.x,start));
+        Require(Mathf.Approximately(enemy.Position.y,start),"above-screen spawn formula");
+        float half=0.5f/data.SpeedRatioPerSec;
+        enemy.Step(half);
+        Require(enemy.IsAlive&&Mathf.Approximately(enemy.Position.y,Mathf.Lerp(start,field.DefenseLineY,0.5f)),"halfway position");
+        int reached=0; Action<int> listener=d=>reached++; EventManager.EnemyReachedLine+=listener;
+        try { enemy.Step(half); Require(!enemy.IsAlive&&reached==1,"reaches line once at reciprocal speed"); }
+        finally { EventManager.EnemyReachedLine-=listener; }
+        // Leave a live actor to exercise unordered Unity destruction on Play stop.
+        spawner.Spawn(data,new Vector3(bounds.center.x,bounds.center.y));
+        return new {success=true,width=Screen.width,height=Screen.height,battlefieldHeight=bounds.height,seconds=half*2f,checks=3};
+    }
     private static void Require(bool value,string message){if(!value)throw new InvalidOperationException(message);}
 }
