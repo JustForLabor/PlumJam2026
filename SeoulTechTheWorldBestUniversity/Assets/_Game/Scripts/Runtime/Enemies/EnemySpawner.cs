@@ -6,6 +6,10 @@ using UnityEngine;
 
 namespace Game.Enemies
 {
+    /// <summary>
+    /// WaveData의 웨이브 일정(WaveSchedule)대로 EnemyData별 풀에서 적을 스폰한다(T14·T19). RoundStarted에 1웨이브를 시작하고 Playing일 때만 scaled dt로 진행한다.
+    /// 웨이브마다 EventManager.WaveStarted(wave, isBoss)를 한 번, 그 웨이브의 스폰보다 먼저 발행한다(1웨이브는 RoundStarted 처리 중에 바로).
+    /// </summary>
     public sealed class EnemySpawner : MonoBehaviour, IEnemySpawner
     {
         [SerializeField] private InterfaceRef<IPlayfield> playfield;
@@ -17,16 +21,17 @@ namespace Game.Enemies
         [SerializeField, Min(0f)] private float spawnOffsetRatio = 0.08f;
         private IPlayfield field;
         private ILineContactRule contact;
-        private SpawnSchedule schedule;
+        private WaveSchedule schedule;
         private readonly Dictionary<EnemyData, ComponentPool<Enemy>> pools = new Dictionary<EnemyData, ComponentPool<Enemy>>();
         private readonly Dictionary<Enemy, ComponentPool<Enemy>> owners = new Dictionary<Enemy, ComponentPool<Enemy>>();
-        private readonly List<BasicSpawn> requests = new List<BasicSpawn>();
+        private readonly List<WaveEvent> events = new List<WaveEvent>();
         private readonly List<Enemy> snapshot = new List<Enemy>();
         private readonly List<ReturnItem> pending = new List<ReturnItem>();
         private bool running, configured, clearing;
         private int generation;
-        public int Wave => schedule != null && schedule.IsRunning ? 1 : 0;
-        public bool IsBossWave => false;
+        /// <summary>현재 웨이브(라운드 밖 0)와 보스 웨이브 여부. 이번 프레임 일정을 처리한 뒤의 값이다.</summary>
+        public int Wave => schedule != null ? schedule.Wave : 0;
+        public bool IsBossWave => schedule != null && schedule.IsBossWave;
         private readonly struct ReturnItem
         {
             public readonly Enemy Enemy; public readonly ComponentPool<Enemy> Pool; public readonly int Frame;
@@ -42,9 +47,8 @@ namespace Game.Enemies
             }
             if (spawnOffsetRatio < 0f || float.IsNaN(spawnOffsetRatio) || float.IsInfinity(spawnOffsetRatio))
                 throw new ArgumentOutOfRangeException(nameof(spawnOffsetRatio), "출발 높이 비율은 유한한 0 이상의 값이어야 합니다.");
-            waveData.Validate(); contact = contactRule != null ? contactRule.Create() : new PointContactRule();
-            schedule = new SpawnSchedule(waveData.StartSpawnInterval, waveData.XMargin01, waveData.Normals.Length,
-                seed == 0 ? new System.Random() : new System.Random(seed)); configured = true;
+            schedule = waveData.CreateSchedule(seed == 0 ? new System.Random() : new System.Random(seed)); // Validate 포함
+            contact = contactRule != null ? contactRule.Create() : new PointContactRule(); configured = true;
         }
         private void OnEnable()
         {
@@ -61,7 +65,10 @@ namespace Game.Enemies
         {
             DespawnAll(); schedule.Reset();
             foreach (var data in waveData.Normals) PoolFor(data);
-            schedule.Start(); EventManager.RaiseWaveStarted(1, false);
+            if (schedule.Rules.BossEvery > 0) PoolFor(waveData.Boss);
+            // 1웨이브는 라운드 시작과 함께: WaveStarted(1)과 0초 스폰을 RoundStarted 안에서 바로 처리한다(RoundStats·HUD 초기값).
+            // 아직 StateChanged(→Playing) 전이라 running은 보지 않는다.
+            events.Clear(); schedule.Start(events); Apply(false);
         }
         private void StateChanged(GameState from, GameState to)
         {
@@ -72,14 +79,24 @@ namespace Game.Enemies
         private void Update()
         {
             if (!running || !configured) return;
-            requests.Clear(); schedule.Tick(Time.deltaTime, requests); int version = generation;
-            foreach (var request in requests)
+            events.Clear(); schedule.Tick(Time.deltaTime, events); Apply(true);
+        }
+        // 일정 항목을 순서대로 처리한다(WaveStarted 발행 → 그 웨이브의 스폰). 처리 중 라운드 정리(DespawnAll)가 끼어들거나,
+        // Update에서 온 경우 정지(running = false)되면 남은 항목은 버린다(T14와 같음).
+        private void Apply(bool requireRunning)
+        {
+            int version = generation;
+            for (int i = 0; i < events.Count; i++)
             {
-                if (!running || version != generation) break;
+                if (version != generation || (requireRunning && !running)) break;
+                var item = events[i];
+                if (item.Kind == WaveEventKind.WaveStarted) { EventManager.RaiseWaveStarted(item.Wave, item.IsBoss); continue; }
+                var data = item.IsBoss ? waveData.Boss : waveData.Normals[item.TypeIndex];
                 Rect bounds = field.BattlefieldWorld;
                 // X01 already includes the margin. Apply it once, as the public SpawnRequest contract requires.
-                Spawn(waveData.Normals[request.TypeIndex], new Vector3(bounds.xMin + bounds.width * request.X01,
-                    bounds.yMax + bounds.height * spawnOffsetRatio, 0f));
+                // 목표 HP(절대값)는 hpScale로 넘긴다. Enemy.Init이 round(data.Hp × hpScale)로 정확히 되돌린다(WaveRules.HpScale 참고).
+                Spawn(data, new Vector3(bounds.xMin + bounds.width * item.X01, bounds.yMax + bounds.height * spawnOffsetRatio, 0f),
+                    WaveRules.HpScale(data.Hp, item.Hp));
             }
         }
         public Enemy Spawn(EnemyData data, Vector3 position, float hpScale = 1f, float speedScale = 1f)

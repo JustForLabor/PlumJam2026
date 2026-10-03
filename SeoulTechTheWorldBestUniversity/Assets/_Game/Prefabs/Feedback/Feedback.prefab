@@ -46,7 +46,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   sfxLibrary: {fileID: 11400000, guid: d2e28ebb9641a4d4bb0f6d3aab1d5ca3, type: 2}
-  bgms: []
+  bgms:
+  - id: 1
+    clip: {fileID: 8300000, guid: d024ca2ff46ab244a9353fe7f761f123, type: 3}
+    volume: 0.65
+  - id: 2
+    clip: {fileID: 8300000, guid: 01440914aef337e409e1c9441968cd5e, type: 3}
+    volume: 0.65
   voiceCount: 12
   mixer: {fileID: 0}
   sfxGroup: {fileID: 0}
