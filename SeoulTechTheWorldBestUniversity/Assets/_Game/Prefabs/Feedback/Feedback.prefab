@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 7211710868859068046}
   - component: {fileID: 3062629110563103059}
   - component: {fileID: 6349209613244188259}
+  - component: {fileID: 6063082563337416296}
   m_Layer: 0
   m_Name: Feedback
   m_TagString: Untagged
@@ -70,3 +71,24 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   settings: {fileID: 11400000, guid: 820e155d8d6a1ac4b871c14fc909b229, type: 2}
+  cameraShake: {fileID: 0}
+  gridWiggle: {fileID: 0}
+  damagePopups: {fileID: 0}
+  backgroundScroller: {fileID: 0}
+  postFx: {fileID: 0}
+--- !u!114 &6063082563337416296
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8814710623791408637}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7d42ea261054123a61b2ad7f0f1d4fe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  prefab: {fileID: 3368479643073207645, guid: 7f8c47815bee2d044809d1b4d25c0f21, type: 3}
+  poolRoot: {fileID: 0}
+  prewarm: 16
+  maxActive: 24
