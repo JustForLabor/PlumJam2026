@@ -28,6 +28,18 @@ namespace Game.Craft
         [SerializeField] private Transform tilesRoot;
         [Tooltip("같은 프리팹의 SwipeInput(T04). Swiped를 구독하고 Locked를 관리한다")]
         [SerializeField] private SwipeInput swipeInput;
+        [Tooltip("선택. MetaService(IUpgradeQuery). 라운드 시작 때 그리드 크기·리필 레벨을 읽는다. 비우면 레벨 0(기본 4×4·리필 2)")]
+        [SerializeField] private InterfaceRef<IUpgradeQuery> upgrades;
+
+        [Header("판 그림 (그리드 크기 업그레이드)")]
+        [Tooltip("ShakeRoot. 판 n×n이 기본 크기 영역에 들어가도록 기본 칸 수/n 배율로 줄인다(셀 좌표는 그대로 1유닛)")]
+        [SerializeField] private Transform boardScaleRoot;
+        [Tooltip("Board/Background(Sliced). 크기 = n + boardMargin")]
+        [SerializeField] private SpriteRenderer boardBackground;
+        [Tooltip("Board 아래 칸 1개(비활성 템플릿). n×n개를 실행 중에 만든다")]
+        [SerializeField] private SpriteRenderer cellTemplate;
+        [Tooltip("판 배경이 칸 영역보다 큰 정도(로컬 유닛)")]
+        [Min(0f)] [SerializeField] private float boardMargin = 0.2f;
 
         [Header("튜닝 (SO 아님)")]
         [SerializeField] private AmmoConsumeRule ammoRule = AmmoConsumeRule.Highest;
@@ -45,6 +57,13 @@ namespace Game.Craft
         [SerializeField] private bool standalonePlay;
 
         private IPowerFormula _formula;
+        private BoardRules _baseBoard;
+        private SpawnRules _baseSpawn;
+        private IMergeRule _merge;
+        private System.Random _rng;
+        private int _refillCount;
+        private readonly List<SpriteRenderer> _cells = new List<SpriteRenderer>();
+
         private MergeGrid _grid;
         private TileSpawner _spawner;
         private AmmoProvider _ammo;
@@ -79,8 +98,8 @@ namespace Game.Craft
         /// <summary>슬라이드 연출 중인지.</summary>
         public bool IsAnimating => _slideRemaining > 0f;
 
-        /// <summary>앵커 스케일을 반영한 월드 셀 크기(로컬 셀 = 1유닛). ISwipeArea: SwipeInput의 최소 거리 기준.</summary>
-        public float CellWorldSize => transform.lossyScale.x;
+        /// <summary>앵커·판 크기 배율을 반영한 월드 셀 크기(타일 로컬 셀 = 1유닛). ISwipeArea: SwipeInput의 최소 거리 기준.</summary>
+        public float CellWorldSize => tilesRoot.lossyScale.x;
 
         // ── 초기화 ────────────────────────────────────────────
 
@@ -96,39 +115,43 @@ namespace Game.Craft
                 return;
             }
 
-            BoardRules rules;
-            SpawnRules spawn;
-            IMergeRule merge;
             try
             {
-                rules = boardRules.ToRules();
-                spawn = spawnRules.ToRules();
-                merge = mergeRule.Create();
-                if (merge == null)
+                _baseBoard = boardRules.ToRules();
+                _baseSpawn = spawnRules.ToRules();
+                _merge = mergeRule.Create();
+                if (_merge == null)
                     throw new ArgumentException($"[Craft] {mergeRule.name}.Create()가 null입니다.", nameof(mergeRule));
+
+                _rng = new System.Random(seed != 0 ? seed : Environment.TickCount);
+                BuildLogic(_baseBoard, _baseSpawn);
             }
             catch (ArgumentException e)
             {
                 // 설정 SO 입력 경계: 잘못된 값이면 로그를 남기고 꺼진다.
                 Debug.LogException(e, this);
+                DetachLogic();
                 enabled = false;
                 return;
             }
 
-            var rng = new System.Random(seed != 0 ? seed : Environment.TickCount);
-            try
-            {
-                _grid = new MergeGrid(rules, merge);
-                _spawner = new TileSpawner(_grid, spawn, rng);
-                _ammo = new AmmoProvider(_grid, rng, ammoRule);
-                _combo = new ComboTracker(_grid, comboWindow);
-            }
-            catch (ArgumentException e)
-            {
-                Debug.LogException(e, this);
-                enabled = false;
-                return;
-            }
+            Prewarm(_grid.Width * _grid.Height);
+        }
+
+        /// <summary>
+        /// 판 규칙·생성 규칙으로 Logic(MergeGrid·TileSpawner·AmmoProvider·ComboTracker)을 새로 만들고 뷰 버퍼·판 그림을 그 크기에 맞춘다.
+        /// 기존 Logic이 있으면 구독을 끊고 버린다(블록 뷰는 모두 풀로). Awake와, 그리드 크기·리필 레벨이 바뀐 라운드 시작에서 부른다.
+        /// </summary>
+        /// <exception cref="ArgumentException">규칙이 서로 맞지 않음(예: 생성 레벨이 판 MaxLevel 초과)</exception>
+        private void BuildLogic(BoardRules board, SpawnRules spawn)
+        {
+            DetachLogic();
+
+            _grid = new MergeGrid(board, _merge);
+            _spawner = new TileSpawner(_grid, spawn, _rng);
+            _ammo = new AmmoProvider(_grid, _rng, ammoRule);
+            _combo = new ComboTracker(_grid, comboWindow);
+            _refillCount = spawn.EmptyRefillCount;
 
             int cellCount = _grid.Width * _grid.Height;
             _views = new TileView[cellCount];
@@ -136,13 +159,85 @@ namespace Game.Craft
             _slideMoved = new bool[cellCount];
             _spawnedCells = new bool[cellCount];
             _mergedCells = new bool[cellCount];
-            Prewarm(cellCount);
 
             _grid.Changed += OnGridChanged;
             _grid.Merged += OnGridMerged;
             _spawner.Spawned += OnTileSpawned;
             _ammo.LoadedLevelChanged += OnLoadedLevelChanged;
             _combo.ComboChanged += OnComboChanged;
+
+            ApplyBoardVisuals();
+        }
+
+        /// <summary>현재 Logic의 구독을 끊고 버린다. 보이던 블록 뷰는 모두 풀로 돌려준다.</summary>
+        private void DetachLogic()
+        {
+            if (_views != null)
+            {
+                _slideRemaining = 0f;
+                _syncPending = false;
+                for (int i = 0; i < _views.Length; i++)
+                {
+                    if (_views[i] != null)
+                        Release(_views[i]);
+                }
+                foreach (TileView view in _releaseAfterSlide)
+                    Release(view);
+                _releaseAfterSlide.Clear();
+            }
+
+            if (_grid != null)
+            {
+                _grid.Changed -= OnGridChanged;
+                _grid.Merged -= OnGridMerged;
+            }
+            if (_spawner != null)
+                _spawner.Spawned -= OnTileSpawned;
+            if (_ammo != null)
+            {
+                _ammo.LoadedLevelChanged -= OnLoadedLevelChanged;
+                _ammo.Dispose();
+            }
+            if (_combo != null)
+            {
+                _combo.ComboChanged -= OnComboChanged;
+                _combo.Dispose();
+            }
+
+            _grid = null;
+            _spawner = null;
+            _ammo = null;
+            _combo = null;
+            _views = null;
+        }
+
+        /// <summary>
+        /// 판 그림을 현재 그리드 크기에 맞춘다: 칸 n×n개(템플릿 복제, 남는 칸은 끔), 배경 크기 n + boardMargin,
+        /// 판 배율 = 기본 칸 수 / n(판 전체가 기본 크기 영역에 들어가게). 셀 로컬 좌표는 그대로 1유닛이다.
+        /// </summary>
+        private void ApplyBoardVisuals()
+        {
+            int width = _grid.Width;
+            int height = _grid.Height;
+            int count = width * height;
+
+            while (_cells.Count < count)
+            {
+                SpriteRenderer cell = Instantiate(cellTemplate, cellTemplate.transform.parent, false);
+                cell.name = $"Cell {_cells.Count}";
+                _cells.Add(cell);
+            }
+            for (int i = 0; i < _cells.Count; i++)
+            {
+                bool used = i < count;
+                _cells[i].gameObject.SetActive(used);
+                if (used)
+                    _cells[i].transform.localPosition = LocalPosition(CellOf(i));
+            }
+
+            boardBackground.size = new Vector2(width + boardMargin, height + boardMargin);
+            float scale = Mathf.Min((float)_baseBoard.Width / width, (float)_baseBoard.Height / height);
+            boardScaleRoot.localScale = new Vector3(scale, scale, 1f);
         }
 
         private bool ValidateReferences()
@@ -154,6 +249,9 @@ namespace Game.Craft
             if (tilePrefab == null) { Debug.LogError("[Craft] CraftGridView: tilePrefab이 비어 있습니다.", this); ok = false; }
             if (tilesRoot == null) { Debug.LogError("[Craft] CraftGridView: tilesRoot가 비어 있습니다.", this); ok = false; }
             if (swipeInput == null) { Debug.LogError("[Craft] CraftGridView: swipeInput이 비어 있습니다.", this); ok = false; }
+            if (boardScaleRoot == null) { Debug.LogError("[Craft] CraftGridView: boardScaleRoot(ShakeRoot)가 비어 있습니다.", this); ok = false; }
+            if (boardBackground == null) { Debug.LogError("[Craft] CraftGridView: boardBackground가 비어 있습니다.", this); ok = false; }
+            if (cellTemplate == null) { Debug.LogError("[Craft] CraftGridView: cellTemplate이 비어 있습니다.", this); ok = false; }
 
             _formula = powerFormula.Value;
             if (_formula == null) { Debug.LogError("[Craft] CraftGridView: powerFormula(IPowerFormula)가 비어 있습니다.", this); ok = false; }
@@ -243,7 +341,8 @@ namespace Game.Craft
         public bool ContainsWorldPoint(Vector2 world)
         {
             RequireInitialized();
-            Vector3 local = transform.InverseTransformPoint(world);
+            // 셀 1유닛 좌표계(판 크기 배율 반영)로 바꿔 n×n 영역과 비교한다.
+            Vector3 local = tilesRoot.InverseTransformPoint(world);
             return Mathf.Abs(local.x) <= _grid.Width * 0.5f && Mathf.Abs(local.y) <= _grid.Height * 0.5f;
         }
 
@@ -255,12 +354,33 @@ namespace Game.Craft
                 return;
 
             FinishSlide();
+            ApplyUpgrades();
             _grid.Clear();
             _spawner.Reset();
             _combo.Reset();
             _spawner.FillStart();
             // 10/3 결정: HUD 초기값용으로 값 변화와 관계없이 항상 발행
             EventManager.RaiseLoadedLevelChanged(_ammo.LoadedLevel);
+        }
+
+        /// <summary>
+        /// 라운드 시작 때 상점 레벨을 읽어 그리드 크기(기본 + 레벨)·빈 그리드 리필 개수(기본 + 레벨)가 바뀌었으면 Logic과 판 그림을 다시 만든다.
+        /// upgrades가 비어 있으면 레벨 0. 상점은 라운드 밖에서만 바뀌므로 라운드 중에는 다시 읽지 않는다.
+        /// </summary>
+        private void ApplyUpgrades()
+        {
+            IUpgradeQuery query = upgrades.Value;
+            int gridLevel = query != null ? query.GetLevel(UpgradeId.GridSize) : 0;
+            int refillLevel = query != null ? query.GetLevel(UpgradeId.RefillCount) : 0;
+
+            BoardRules board = CraftUpgradeRules.BoardAt(_baseBoard, gridLevel);
+            int refill = CraftUpgradeRules.RefillAt(_baseSpawn.EmptyRefillCount, refillLevel);
+            if (board.Width == _grid.Width && board.Height == _grid.Height && refill == _refillCount)
+                return;
+
+            SpawnRules spawn = _baseSpawn.Clone();
+            spawn.EmptyRefillCount = refill;
+            BuildLogic(board, spawn);
         }
 
         private void OnStateChanged(GameState from, GameState to) => SetPlaying(to == GameState.Playing);

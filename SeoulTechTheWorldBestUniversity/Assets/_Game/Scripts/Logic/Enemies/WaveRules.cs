@@ -5,7 +5,7 @@ namespace Game.Enemies
     /// <summary>
     /// 웨이브·난이도 곡선 공식(T19). WaveData 값을 복사해 만드는 불변 객체이고, 값은 생성할 때 한 번 검사한다.
     /// 웨이브 w(1부터)는 시각 [WaveSeconds × (w−1), WaveSeconds × w)를 차지한다(경계 시각은 다음 웨이브). 웨이브는 끝나지 않는다.
-    ///   HP(w)    = max(1, round(기본 HP × (1 + HpGrowthPerWave × (w−1))))  ← Enemy.Init과 같은 MidpointRounding.ToEven, int 상한에서 멈춤
+    ///   HP(w)    = max(1, round(기본 HP × (1 + HpGrowthPerWave)^(w−1)))  ← 웨이브당 복리(10/4), Enemy.Init과 같은 MidpointRounding.ToEven, int 상한에서 멈춤
     ///   Count(w) = min(MaxCount, BaseCount + CountStep × floor((w−1) / CountStepWaves))
     ///   보스 웨이브 = BossEvery의 배수(0 = 보스 없음). 일반 적 k = floor(Count(w) × BossRatio)마리를 보스 1마리로 바꾼다(보존형).
     /// 낙하 속도는 웨이브와 관계없이 EnemyData 값 그대로다.
@@ -13,6 +13,8 @@ namespace Game.Enemies
     public sealed class WaveRules
     {
         private const string Where = " WaveData 에셋을 확인하세요.";
+
+        private readonly double hpGrowthFactor; // 1 + HpGrowthPerWave(웨이브당 HP 배율)
 
         /// <exception cref="ArgumentOutOfRangeException">범위 밖·NaN·무한대 값</exception>
         /// <exception cref="ArgumentException">bossEvery &gt; 0인데 floor(baseCount × bossRatio)가 0(보스 웨이브에 보스로 바꿀 일반 적이 없음)</exception>
@@ -37,6 +39,9 @@ namespace Game.Enemies
                 throw new ArgumentOutOfRangeException(nameof(bossRatio), bossRatio, "보스로 바꿀 비율(BossRatio)은 0보다 크고 1보다 작아야 합니다." + Where);
             WaveSeconds = waveSeconds; HpGrowthPerWave = hpGrowthPerWave; BaseCount = baseCount; CountStepWaves = countStepWaves;
             CountStep = countStep; MaxCount = maxCount; BossEvery = bossEvery; BossRatio = bossRatio;
+            // 인스펙터에 보이는 값(float → decimal은 유효숫자 7자리)으로 복리 배율을 만든다: 0.1f는 실제로 0.100000001이라
+            // double로 그대로 쓰면 웨이브가 쌓일수록 1.1^(w−1)에서 벗어난다. decimal 범위(약 7.9e28)를 넘는 값은 그대로 쓴다.
+            hpGrowthFactor = 1d + (hpGrowthPerWave < 1e28f ? (double)(decimal)hpGrowthPerWave : hpGrowthPerWave);
             // Count(w) ≥ BaseCount이므로 1웨이브 기준으로 1 이상이면 모든 보스 웨이브에서 k ≥ 1이다.
             if (bossEvery > 0 && Replaced(baseCount) < 1)
                 throw new ArgumentException($"보스 웨이브에서 보스로 바꿀 일반 적 수 floor(BaseCount {baseCount} × BossRatio {bossRatio})가 0입니다. " +
@@ -74,14 +79,17 @@ namespace Game.Enemies
             return (wave - 1d) * WaveSeconds;
         }
 
-        /// <summary>기본 HP가 baseHp인 일반 적의 wave 웨이브 HP. 반올림은 Enemy.Init과 같은 ToEven, int 상한에서 멈춘다.</summary>
+        /// <summary>
+        /// 기본 HP가 baseHp인 일반 적의 wave 웨이브 HP = baseHp × (1 + HpGrowthPerWave)^(wave−1)(웨이브당 복리, 10/4).
+        /// 반올림은 Enemy.Init과 같은 ToEven. double로 계산해 큰 웨이브에서 넘치지 않고(무한대 포함) int 상한에서 멈춘다.
+        /// </summary>
         /// <exception cref="ArgumentOutOfRangeException">baseHp 또는 wave가 1 미만</exception>
         public int HpAt(int baseHp, int wave)
         {
             if (baseHp < 1)
                 throw new ArgumentOutOfRangeException(nameof(baseHp), baseHp, "적 기본 HP는 1 이상이어야 합니다. EnemyData를 확인하세요.");
             RequireWave(wave);
-            double hp = Math.Round(baseHp * (1d + HpGrowthPerWave * (wave - 1d)), MidpointRounding.ToEven);
+            double hp = Math.Round(baseHp * Math.Pow(hpGrowthFactor, wave - 1d), MidpointRounding.ToEven);
             return (int)Math.Max(1d, Math.Min(int.MaxValue, hp));
         }
 

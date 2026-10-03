@@ -5,7 +5,7 @@ namespace Game.Craft
 {
     /// <summary>
     /// 스와이프 제스처 1회의 상태(T04). 누른 지점에서 현재 지점까지의 변위를 SwipeJudge로 판정해 제스처 1회당 방향을 최대 1번 낸다.
-    /// 좌표·문턱값 단위는 SwipeJudge와 같다(월드, y 위쪽 +). 입력 장치는 모른다(SwipeInput이 포인터를 읽어 넘긴다).
+    /// 좌표·문턱값 단위는 SwipeJudge와 같다(호출 쪽이 정함, y 위쪽 +. SwipeInput은 화면 픽셀, Issue #55). 입력 장치는 모른다(SwipeInput이 포인터를 읽어 넘긴다).
     /// 규칙:
     /// 1. Begin(x, y): 시작점을 기록하고 추적을 시작한다. 추적 중에 다시 부르면 이전 제스처를 버리고 새 시작점에서 다시 시작(판정 기록도 지움).
     /// 2. TryUpdate(x, y, …): 변위는 항상 시작점 기준(직전 위치 아님). SwipeJudge.TryJudge를 처음 통과한 호출만 true와 방향.
@@ -15,7 +15,7 @@ namespace Game.Craft
     ///    동작은 같고 호출하는 쪽의 의미만 다르다. 추적 중이 아닐 때 불러도 된다.
     /// 4. 인자가 잘못되면 추적·판정 여부와 관계없이 상태를 바꾸지 않고 ArgumentOutOfRangeException.
     ///    좌표(Begin·TryUpdate의 x, y)가 NaN·무한대, 문턱값이 SwipeJudge와 같은 조건(minDistance 0 이상 유한, dominanceRatio 1 이상 유한)을 벗어날 때.
-    ///    잘못된 좌표를 판정 안 함(false)으로 넘기면 스와이프가 조용히 사라지므로 호출 쪽(SwipeInput의 화면→월드 변환) 버그로 드러낸다.
+    ///    잘못된 좌표를 판정 안 함(false)으로 넘기면 스와이프가 조용히 사라지므로 호출 쪽(SwipeInput의 포인터 위치) 버그로 드러낸다.
     /// </summary>
     public sealed class SwipeGesture
     {

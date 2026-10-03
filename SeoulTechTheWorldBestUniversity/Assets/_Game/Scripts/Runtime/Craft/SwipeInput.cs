@@ -11,7 +11,10 @@ namespace Game.Craft
     /// CraftGrid 프리팹 루트에 CraftGridView와 함께 붙이고, CraftGridView는 Swiped를 구독한다.
     /// 흐름:
     ///   누른 프레임: 누른 화면 좌표를 worldCamera로 월드 변환해 판 안(ISwipeArea.ContainsWorldPoint)이고 UI 위가 아닐 때만 제스처 시작.
-    ///   누르는 동안: 현재 지점을 SwipeGesture로 판정(최소 거리 = minDistanceCells × CellWorldSize, 시작점 기준).
+    ///   누르는 동안: 현재 지점을 SwipeGesture로 판정. 제스처 좌표는 화면 픽셀(시작점 기준 변위), 최소 거리는
+    ///     minDistanceCells × CellWorldSize를 같은 프레임 카메라의 '1픽셀당 월드 길이'로 나눠 픽셀로 바꾼다(SwipeScale).
+    ///     월드 좌표로 판정하지 않는 이유(Issue #55): 카메라 셰이크가 카메라를 평행이동하면 같은 화면 지점의 월드 좌표가 바뀌어
+    ///     손가락이 가만히 있어도 이동한 것으로 판정된다. 화면 좌표의 차이와 1픽셀당 월드 길이는 평행이동과 무관하다.
     ///     처음 통과한 프레임에 Swiped 1회, 이후 손을 뗄 때까지 추가 발생 없음. 누른 뒤 판 밖으로 나가도 제스처는 이어진다.
     ///   손을 뗌: 제스처 끝. 다음 누름부터 새 제스처.
     /// Locked = true이면 새 제스처를 무시하고 진행 중 제스처를 취소한다. 풀어도 이미 누르고 있던 손가락은 다시 눌러야 한다.
@@ -19,7 +22,7 @@ namespace Game.Craft
     /// 에디터(UNITY_EDITOR)에서는 방향키(Keyboard.current)도 Swiped를 낸다(키 1번 = 1회, Locked면 무시).
     /// 잘못된 설정은 건너뛰지 않고 InvalidOperationException으로 드러낸다(스와이프가 조용히 안 먹는 상태를 만들지 않음):
     ///   ISwipeArea.CellWorldSize가 0 이하·NaN·무한대(ISwipeArea 구현 오류) → CraftGridView 확인.
-    ///   화면 → 월드 변환 결과가 NaN·무한대 → worldCamera 설정 확인.
+    ///   화면 → 월드 변환 결과가 NaN·무한대, 1픽셀당 월드 길이가 0 이하 → worldCamera 설정 확인.
     /// </summary>
     public sealed class SwipeInput : MonoBehaviour
     {
@@ -104,18 +107,19 @@ namespace Game.Craft
                 return;
             }
 
-            float cellSize = ReadCellWorldSize();
-            Vector2 world = ScreenToWorld(pointer.position.ReadValue());
-            if (gesture.TryUpdate(world.x, world.y, minDistanceCells * cellSize, dominanceRatio, out Direction dir))
+            Vector2 screen = pointer.position.ReadValue();
+            float minPixels = SwipeScale.MinDistancePixels(minDistanceCells, ReadCellWorldSize(), ReadWorldPerPixel(screen));
+            if (gesture.TryUpdate(screen.x, screen.y, minPixels, dominanceRatio, out Direction dir))
                 EventManager.Invoke(Swiped, dir);
         }
 
         // 누른 지점이 판 안이고 UI 위가 아닐 때만 시작한다. 누른 프레임에는 변위가 0이라 판정은 다음 프레임부터 의미가 있다.
+        // 판 안 검사만 월드로 하고, 제스처 시작점은 화면 좌표로 둔다(Issue #55).
         private void TryBeginGesture(Pointer pointer)
         {
-            Vector2 world = ScreenToWorld(pointer.position.ReadValue());
-            if (!swipeArea.ContainsWorldPoint(world) || IsPointerOverUI()) return;
-            gesture.Begin(world.x, world.y);
+            Vector2 screen = pointer.position.ReadValue();
+            if (!swipeArea.ContainsWorldPoint(ScreenToWorld(screen)) || IsPointerOverUI()) return;
+            gesture.Begin(screen.x, screen.y);
             gesturePointer = pointer;
         }
 
@@ -143,6 +147,21 @@ namespace Game.Craft
                     $"[Craft] SwipeInput: 화면 좌표 {screen}를 월드로 바꾼 결과가 {world}(NaN·무한대)입니다. " +
                     $"worldCamera({worldCamera.name})의 설정(Orthographic Size·투영·Viewport Rect·카메라와 판의 z 거리)과 CameraFitter를 확인하세요.");
             return world;
+        }
+
+        /// <summary>
+        /// 화면 1픽셀(가로)의 월드 길이. 두 점을 같은 프레임의 카메라로 변환한 차이라 카메라 평행이동(셰이크)과 무관하다.
+        /// 직교 카메라(CameraFitter)면 화면 어디서나 같고, 원근 카메라여도 판 평면 깊이에서 잰다.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">결과가 0 이하(카메라 설정 오류)</exception>
+        private float ReadWorldPerPixel(Vector2 screen)
+        {
+            float worldPerPixel = Vector2.Distance(ScreenToWorld(screen), ScreenToWorld(screen + Vector2.right));
+            if (!(worldPerPixel > 0f))
+                throw new InvalidOperationException(
+                    $"[Craft] SwipeInput: 화면 1픽셀의 월드 길이가 {worldPerPixel}입니다. " +
+                    $"worldCamera({worldCamera.name})의 Orthographic Size·Viewport Rect와 CameraFitter를 확인하세요.");
+            return worldPerPixel;
         }
 
         /// <summary>
