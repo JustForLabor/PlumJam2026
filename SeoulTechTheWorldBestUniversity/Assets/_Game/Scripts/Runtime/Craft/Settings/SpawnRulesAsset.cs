@@ -26,7 +26,7 @@ namespace Game.Craft
         [Header("생성 조건")]
         [Tooltip("유효 이동 1회당 생성 수")]
         [Min(0)] [SerializeField] private int perMove = 1;
-        [Tooltip("타이머 생성 주기(초). 0 = 끔. 켤 때는 0.05초 이상")]
+        [Tooltip("타이머 생성 주기(초). 0 = 끔. 켤 때는 0.05초 이상(아니면 CraftGridView가 예외 로그 후 꺼짐)")]
         [Min(0f)] [SerializeField] private float interval;
         [Tooltip("타이머 주기마다 생성 수")]
         [Min(0)] [SerializeField] private int perTimer = 1;
@@ -45,9 +45,14 @@ namespace Game.Craft
         [Min(0)] [SerializeField] private int emptyRefillCount = 2;
 
         /// <summary>Logic 설정 복사본. 판 조건 검사(Validate)는 TileSpawner 생성 때 한다.</summary>
+        /// <exception cref="ArgumentOutOfRangeException">interval이 0보다 크고 MinTimerInterval보다 작음(보정하지 않음)</exception>
         /// <exception cref="ArgumentException">levels가 비었거나 레벨 &lt; 1·가중치 &lt; 0인 항목(몇 번째인지 메시지에 표시)</exception>
         public SpawnRules ToRules()
         {
+            if (interval > 0f && interval < MinTimerInterval)
+                throw new ArgumentOutOfRangeException(nameof(interval), interval,
+                    $"[Craft] {name}: interval {interval}초는 너무 짧습니다. 0(끔) 또는 {MinTimerInterval}초 이상이어야 합니다.");
+
             if (levels == null || levels.Length == 0)
                 throw new ArgumentException($"[Craft] {name}: levels가 비어 있습니다.", nameof(levels));
 
@@ -76,13 +81,7 @@ namespace Game.Craft
 #if UNITY_EDITOR
         private void OnValidate()
         {
-            if (interval > 0f && interval < MinTimerInterval)
-            {
-                Debug.LogWarning($"[Craft] {name}: interval {interval}초는 너무 짧아 {MinTimerInterval}초로 맞춥니다(0 = 끔).", this);
-                interval = MinTimerInterval;
-            }
-
-            // 인스펙터 입력 경계: 잘못된 값을 바로 알린다. 판 MaxLevel 검사는 TileSpawner 생성 때.
+            // 인스펙터 입력 경계: 잘못된 값을 보정하지 않고 바로 알린다(10/4 오류 처리 원칙). 판 MaxLevel 검사는 TileSpawner 생성 때.
             try
             {
                 ToRules().Validate(0);

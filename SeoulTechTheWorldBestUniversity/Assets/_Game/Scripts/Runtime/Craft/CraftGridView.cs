@@ -65,7 +65,15 @@ namespace Game.Craft
         private float _slideRemaining;
 
         /// <summary>다음에 소모될 레벨(빈 그리드 0). Craft 내부·A의 디버그용. HUD는 LoadedLevelChanged 이벤트를 쓴다.</summary>
-        public int LoadedLevel => _ammo?.LoadedLevel ?? 0;
+        /// <exception cref="InvalidOperationException">초기화 전(Awake 전·검증 실패)</exception>
+        public int LoadedLevel
+        {
+            get
+            {
+                RequireInitialized();
+                return _ammo.LoadedLevel;
+            }
+        }
 
         /// <summary>슬라이드 연출 중인지.</summary>
         public bool IsAnimating => _slideRemaining > 0f;
@@ -77,6 +85,10 @@ namespace Game.Craft
 
         private void Awake()
         {
+            // 초기 잠금: Playing이 확인될 때까지 스와이프를 받지 않는다. 검증에 실패해도 잠긴 채로 남는다.
+            if (swipeInput != null)
+                swipeInput.Locked = true;
+
             if (!ValidateReferences())
             {
                 enabled = false;
@@ -130,9 +142,6 @@ namespace Game.Craft
             _spawner.Spawned += OnTileSpawned;
             _ammo.LoadedLevelChanged += OnLoadedLevelChanged;
             _combo.ComboChanged += OnComboChanged;
-
-            // 초기 잠금: Playing이 확인될 때까지 스와이프를 받지 않는다.
-            swipeInput.Locked = true;
         }
 
         private bool ValidateReferences()
@@ -150,11 +159,18 @@ namespace Game.Craft
             return ok;
         }
 
+        /// <exception cref="InvalidOperationException">Awake 전이거나 Awake 검증에 실패해 Logic이 없음</exception>
+        private void RequireInitialized()
+        {
+            if (_grid == null)
+                throw new InvalidOperationException(
+                    $"[Craft] CraftGridView({name})가 초기화되지 않았습니다. Awake 전 호출이거나 Awake 검증 실패(콘솔의 [Craft] 에러 참고)입니다.");
+        }
+
         private void OnEnable()
         {
-            // Awake 검증에 실패했는데 누가 다시 켠 경우: 구독하지 않아 아무것도 구동하지 않는다.
-            if (_grid == null)
-                return;
+            // Awake 검증에 실패해 꺼진 뒤 누가 다시 켠 경우: 조용히 넘기지 않고 드러낸다(10/4 오류 처리 원칙).
+            RequireInitialized();
             EventManager.RoundStarted += OnRoundStarted;
             EventManager.StateChanged += OnStateChanged;
             EventManager.EnemyKilled += OnEnemyKilled;
@@ -209,24 +225,23 @@ namespace Game.Craft
 
         // ── IAmmoSource ───────────────────────────────────────
 
-        /// <summary>A의 Combat이 호출. 초기화 전·빈 그리드 → false. 성공하면 그리드가 완전히 비었을 때 즉시 리필.</summary>
+        /// <summary>A의 Combat이 호출(Start 이후). 빈 그리드 → false. 성공하면 그리드가 완전히 비었을 때 즉시 리필.</summary>
+        /// <exception cref="InvalidOperationException">초기화 전(Awake 전·검증 실패)</exception>
         public bool TryConsume(out int level)
         {
-            if (_ammo == null || !_ammo.TryConsume(out level))
-            {
-                level = 0;
+            RequireInitialized();
+            if (!_ammo.TryConsume(out level))
                 return false;
-            }
 
             _spawner.OnTileTaken();
             return true;
         }
 
-        /// <summary>ISwipeArea: 월드 좌표가 판 영역 안인지(경계 포함). 초기화 전에는 false.</summary>
+        /// <summary>ISwipeArea: 월드 좌표가 판 영역 안인지(경계 포함).</summary>
+        /// <exception cref="InvalidOperationException">초기화 전(Awake 전·검증 실패)</exception>
         public bool ContainsWorldPoint(Vector2 world)
         {
-            if (_grid == null)
-                return false;
+            RequireInitialized();
             Vector3 local = transform.InverseTransformPoint(world);
             return Mathf.Abs(local.x) <= _grid.Width * 0.5f && Mathf.Abs(local.y) <= _grid.Height * 0.5f;
         }
