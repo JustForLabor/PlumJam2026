@@ -36,17 +36,22 @@ public static class VerifyT05Art
         Check(count==11172,"Incomplete Hangul coverage: "+count);
         EditorUtility.SetDirty(ko);AssetDatabase.SaveAssets();
         int clips=0;
-        foreach(var path in Directory.GetFiles(root+"/Audio","*.wav"))
+        // Verify the shipped catalog; personal comparison WAVs are not release assets.
+        string[] soundNames={"UiClick","Merge","Fire","Hit","EnemyKill","Misfire","BossWarning","LineHit",
+            "BossKill","GameOver","GameStart","MergeBig","UiBack","WaveStart"};
+        foreach(var name in soundNames)
         {
-            var clip=AssetDatabase.LoadAssetAtPath<AudioClip>(path.Replace('\\','/'));
+            string path=root+"/Audio/"+name+".wav";
+            var clip=AssetDatabase.LoadAssetAtPath<AudioClip>(path);
             Check(clip!=null&&clip.channels==1&&clip.length>0&&clip.length<1,"Invalid SFX "+path);
             var data=new float[clip.samples];Check(clip.GetData(data,0),"SFX unreadable");
-            float peak=0;foreach(var value in data) peak=Mathf.Max(peak,Mathf.Abs(value));Check(peak>.05f&&peak<.95f,"Silent or clipped SFX");clips++;
+            // Allow one PCM16 quantization unit around the nominal 0.95 peak ceiling.
+            float peak=0;foreach(var value in data) peak=Mathf.Max(peak,Mathf.Abs(value));Check(peak>.05f&&peak<=.95f+1f/32768f,"Silent or clipped SFX");clips++;
         }
-        Check(clips==8,"SFX count");
+        Check(clips==14,"SFX count");
         Check(File.Exists(root+"/Fonts/Pretendard-OFL.txt")&&File.Exists(root+"/Fonts/BlackOpsOne-OFL.txt"),"License missing");
         foreach(string name in new[]{"T05NormalDiamond","T05BossHex"})
             Check(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Enemies/"+name+".prefab")!=null,"Prefab missing");
-        return "PASS T05: 21 sprites/import settings/meta, serialized SDF atlases, Korean UI strings + 11172 Hangul syllables, numeric font fallback, 8 mono non-clipping SFX, licenses and 2 enemy art prefabs.";
+        return "PASS T05: 21 sprites/import settings/meta, serialized SDF atlases, Korean UI strings + 11172 Hangul syllables, numeric font fallback, 14 mono non-clipping SFX, licenses and 2 enemy art prefabs.";
     }
 }
