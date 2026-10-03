@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e131a24eee66e4f41966f1cca9615094, type: 3}
+  m_Name: WaveDefault
+  m_EditorClassIdentifier: 
+  StartSpawnInterval: 2
+  XMargin01: 0.08
+  Normals:
+  - {fileID: 11400000, guid: 4360d4106ab55bb4f816fdf5a3dce3d6, type: 2}
