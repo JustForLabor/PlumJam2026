@@ -1,0 +1,125 @@
+using System;
+using UnityEngine;
+
+namespace Game.Feedback
+{
+    /// <summary>
+    /// 카메라 셰이크. Main Camera(CameraRig 자식)에 붙이고 자기 localPosition의 x·y만 기준 위치 둘레로 움직인다(z·회전·줌은 그대로).
+    /// CameraFitter는 부모 CameraRig만 쓰므로 충돌하지 않는다(Layout 문서). 기준 위치 = Awake 때의 localPosition.
+    /// 오프셋 = Perlin(-1~1) × trauma² × shakeMaxOffset × shakeIntensity, x·y는 서로 다른 노이즈 줄에서 샘플한다.
+    /// unscaled 시간이라 히트스톱(timeScale 0) 중에도 흔들림·감쇠가 이어진다. 일시정지·메뉴에서 멈추려면 Clear를 부른다(FeedbackDirector 몫).
+    /// trauma 계산은 Logic의 TraumaShake가 하고, 여기서는 노이즈 샘플과 transform 적용만 한다.
+    /// </summary>
+    public sealed class CameraShake : MonoBehaviour
+    {
+        // x·y용 Perlin 줄(정수 격자를 피한 임의 값). 같은 줄을 쓰면 x·y가 똑같이 움직여 대각선으로만 흔들린다.
+        private const float NoiseRowX = 0.37f;
+        private const float NoiseRowY = 9.71f;
+
+        [Tooltip("trauma 1일 때 최대 이동(월드 유닛). Layout 배경 여유 5%(0.45유닛)보다 작게")]
+        [Min(0f)] [SerializeField] private float shakeMaxOffset = 0.3f;
+        [Tooltip("세기 배율. 0 = 끔과 같음, 2 이하 권장")]
+        [Min(0f)] [SerializeField] private float shakeIntensity = 1f;
+        [Tooltip("노이즈 진행 속도(1/초). 클수록 잘게 떨린다")]
+        [Min(0f)] [SerializeField] private float shakeFrequency = 25f;
+        [Tooltip("초당 trauma 감소량(선형). 1.6이면 trauma 1이 0.625초 만에 멈춘다")]
+        [Min(0f)] [SerializeField] private float traumaDecayPerSec = 1.6f;
+
+        private TraumaShake _shake;
+        private Vector3 _restPosition;
+        private bool _offsetApplied;
+
+        /// <summary>지금 trauma(0~1).</summary>
+        /// <exception cref="InvalidOperationException">Awake 전</exception>
+        public float Trauma
+        {
+            get
+            {
+                RequireInitialized();
+                return _shake.Trauma;
+            }
+        }
+
+        /// <summary>
+        /// trauma를 더한다(합산 후 1로 클램프). 처치 0.12 · 보스 처치 0.7 · 방어선 0.45 · 보스 경고 0.3 · 큰 머지 0.08(Feedback 문서 기본값).
+        /// 꺼져 있는 동안 더한 trauma는 다시 켤 때 버린다.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">amount가 음수·NaN·무한대</exception>
+        /// <exception cref="InvalidOperationException">Awake 전</exception>
+        public void AddTrauma(float amount)
+        {
+            RequireInitialized();
+            _shake.Add(amount);
+        }
+
+        /// <summary>trauma를 0으로 하고 카메라를 즉시 정확한 기준 위치로 되돌린다(일시정지·메뉴·라운드 시작용).</summary>
+        /// <exception cref="InvalidOperationException">Awake 전</exception>
+        public void Clear()
+        {
+            RequireInitialized();
+            _shake.Clear();
+            RestorePosition();
+        }
+
+        private void Awake()
+        {
+            _restPosition = transform.localPosition;
+            _shake = new TraumaShake(traumaDecayPerSec);
+        }
+
+        private void OnEnable()
+        {
+            // 꺼져 있는 동안 쌓인 trauma가 다시 켜는 순간 튀지 않게 버린다(위치는 OnDisable에서 이미 원위치).
+            _shake.Clear();
+        }
+
+        private void OnDisable()
+        {
+            // 흔들리던 중에 꺼져도 카메라가 어긋난 채 남지 않게 한다.
+            _shake.Clear();
+            RestorePosition();
+        }
+
+        // 플레이 중 인스펙터에서 감쇠율을 바꾸면 바로 반영한다(나머지 값은 LateUpdate에서 매번 읽음).
+        private void OnValidate()
+        {
+            if (_shake != null)
+                _shake.DecayPerSecond = traumaDecayPerSec;
+        }
+
+        private void LateUpdate()
+        {
+            _shake.Tick(Time.unscaledDeltaTime);
+            if (_shake.Trauma <= 0f)
+            {
+                if (_offsetApplied)
+                    RestorePosition();
+                return;
+            }
+
+            float t = _shake.NoiseTime * shakeFrequency;
+            float maxOffset = shakeMaxOffset * shakeIntensity;
+            float x = _shake.Offset(SampleNoise(NoiseRowX, t), maxOffset);
+            float y = _shake.Offset(SampleNoise(NoiseRowY, t), maxOffset);
+            transform.localPosition = new Vector3(_restPosition.x + x, _restPosition.y + y, _restPosition.z);
+            _offsetApplied = true;
+        }
+
+        // Mathf.PerlinNoise는 0~1을 살짝 벗어날 수 있어(Unity 문서) 0~1로 자른 뒤 -1~1로 옮긴다.
+        private static float SampleNoise(float row, float t) => Mathf.Clamp01(Mathf.PerlinNoise(row, t)) * 2f - 1f;
+
+        private void RestorePosition()
+        {
+            transform.localPosition = _restPosition;
+            _offsetApplied = false;
+        }
+
+        /// <exception cref="InvalidOperationException">Awake 전(비활성 오브젝트 등)</exception>
+        private void RequireInitialized()
+        {
+            if (_shake == null)
+                throw new InvalidOperationException(
+                    $"[Feedback] CameraShake({name})가 초기화되지 않았습니다. Awake 전 호출(비활성 오브젝트 등)입니다.");
+        }
+    }
+}
