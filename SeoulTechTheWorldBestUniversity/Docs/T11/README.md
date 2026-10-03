@@ -8,8 +8,10 @@ IEnemyHook, IEnemySpawner, Enemy.Spawner와 EnemyExit는 Notion의 공개 API �
 
 PR #10 M12와 A 결정(2026-10-04)에 따라 ContactPoint(Pivot=0, BottomEdge=1, TopEdge=2)와 EnemyExit(Killed=0, ReachedLine=1, Despawned=2)의 숫자를 명시했다. 기존 에셋의 저장 숫자는 유지하며, ContactPoint의 숫자를 고정하는 TestCase 3개를 추가했다.
 
+PR 세션이 추가한 c2548a3의 Enemy.SpawnId 구현을 원격에서 받아 보존했다. Init마다 번호가 1 증가하고 풀 반환 때 리셋하지 않는다. OnPoolGet 이후 Init 전에는 IsAlive=false이며, 같은 생애의 이동·피격 중에는 번호가 유지된다.
+
 `Scene_goes00_T11`을 Play하면 적 세 개가 낙하한다. Space=최전방 적 피격, R=리셋, P=낙하 정지/재개. 개인 씬의 Debug 컴포넌트는 Editor/Development Build에서만 사용한다. MainScene·Core·Layout·ProjectSettings는 수정하지 않았다. Prefabs/Enemies의 NormalEnemy/BossEnemy와 Data/Enemies의 기본 데이터는 A가 통합할 수 있다. 보스 행동은 T20(A) 범위다.
 
-검증: FallRuleTests 10/10, AgentScripts/VerifyT11.Run Play 검증 10항목 성공. 실제 frameCount 증가, 컴파일 오류·Console 오류·경고 0을 확인했다. 스크린샷은 [play.png](play.png).
+검증(2026-10-04, Unity 6000.0.42f1, main 06b2b6d 반영): FallRuleTests 13/13, 전체 EditMode 499/499 통과(실패·건너뜀 0). AgentScripts/VerifyT11.Run Play 검증 14항목 성공: 기존 낙하·피격·조준·풀 재사용·레이아웃 검증과 SpawnId의 반환 시 보존·Init 전 상태·새 생애 증가·동일 생애 유지 확인. 실제 frameCount 증가, 컴파일 오류·Play 정지 후 Console 오류·경고 0을 확인했다. 스크린샷은 [play.png](play.png).
 
-PR 기준 브랜치는 develop-goes00-C-foundation(T05+T07)이다. T07(#11)은 main에 병합됐다. T05(#12)가 main에 병합되면 이 PR을 main으로 변경한다. 선행 브랜치는 합쳐진 검증 환경이며 새 Task 구현을 포함하지 않는다. T05의 A 결정(10/4)에 따른 빌드 검사 코드 제거·고지 유지도 반영했다.
+T07(#11)과 T05(#12)가 main에 병합되어 최신 main을 반영하고 PR 기준을 main으로 변경했다. diff에는 T11 파일 42개만 남는다. T05의 A 결정(10/4)에 따른 빌드 검사 코드 제거·고지 유지와 main의 검토 완료된 T07 풀 코드도 그대로 유지한다.
