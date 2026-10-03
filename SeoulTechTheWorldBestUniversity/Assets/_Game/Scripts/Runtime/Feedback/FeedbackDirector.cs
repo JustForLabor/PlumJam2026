@@ -34,6 +34,7 @@ namespace Game.Feedback
         // 머지 채널: 이번 프레임에 받은 병합 레벨(발생 순) → LateUpdate에서 콤보·음정을 정해 대기 목록으로.
         private readonly List<int> _mergeLevels = new List<int>(8);
         private readonly List<PendingMerge> _pendingMerges = new List<PendingMerge>(16);
+        private readonly List<PendingMerge> _dueMerges = new List<PendingMerge>(16);
         private int _combo;
 
         /// <summary>런타임 복사본. 플레이 중 켜기/끄기는 여기에.</summary>
@@ -248,8 +249,11 @@ namespace Game.Feedback
         // 셰이크는 unscaled라 일시정지·메뉴에서 저절로 멈추지 않아 Clear한다(GameOver는 마지막 흔들림이 감쇠하도록 둔다).
         // 그리드 흔들림·데미지 숫자·배경은 scaled라 일시정지 동안 멈췄다가 재개 때 이어 간다.
         // 메뉴로 나가면 그리드 흔들림은 Cancel해 원위치에, 숫자는 풀로 돌린다(GameOver는 떠 있는 숫자가 끝까지 사라지도록 둔다).
+        // 대기 중인 머지음은 unscaled라 일시정지 뒤에도 흘러나오므로(최대 (건수 − 1) × mergeStagger초) 일시정지 때 버린다.
         private void OnStateChanged(GameState from, GameState to)
         {
+            if (to == GameState.Paused)
+                ClearMergeChannel();
             if (to == GameState.Paused || to == GameState.Menu)
                 ClearCameraShake();
             if (to == GameState.Menu)
@@ -277,18 +281,25 @@ namespace Game.Feedback
             _mergeLevels.Clear();
         }
 
-        // 때가 된 것만 넣은 순서대로 내고, 나머지는 순서를 유지한 채 앞으로 당긴다.
+        // 때가 된 것을 대기 목록에서 먼저 빼고(나머지는 순서를 유지한 채 앞으로 당김) 넣은 순서대로 낸다.
+        // 내는 도중 Play·AddTrauma가 예외를 던져도 이미 빠졌으므로 같은 머지음이 다음 프레임에 다시 나지 않는다.
         private void PlayDueMerges(float now)
         {
+            _dueMerges.Clear();
             int kept = 0;
             for (int i = 0; i < _pendingMerges.Count; i++)
             {
-                PendingMerge merge = _pendingMerges[i];
-                if (merge.PlayAt > now)
-                {
-                    _pendingMerges[kept++] = merge;
-                    continue;
-                }
+                PendingMerge pending = _pendingMerges[i];
+                if (pending.PlayAt > now)
+                    _pendingMerges[kept++] = pending;
+                else
+                    _dueMerges.Add(pending);
+            }
+            _pendingMerges.RemoveRange(kept, _pendingMerges.Count - kept);
+
+            for (int i = 0; i < _dueMerges.Count; i++)
+            {
+                PendingMerge merge = _dueMerges[i];
                 Play(SfxId.Merge, 1f, merge.Pitch);
                 // 큰 병합은 MergeBig을 기본 피치로 겹치고(음계 피치는 Merge에만), 소리와 같은 순간에 약한 셰이크를 더한다.
                 if (merge.IsBig)
@@ -297,17 +308,18 @@ namespace Game.Feedback
                     AddTrauma(_settings.BigMergeTrauma);
                 }
             }
-            _pendingMerges.RemoveRange(kept, _pendingMerges.Count - kept);
+            _dueMerges.Clear();
         }
 
         private float MergePitch(int level, int combo) =>
             AudioMath.MergePitch(level, combo, _settings.MergeScale, _settings.MergeBaseSemitone, _settings.ComboMaxSteps, _settings.MinPitch, _settings.MaxPitch);
 
-        // 모은 병합·대기 중인 머지음·콤보 캐시를 버린다(라운드 시작·비활성화).
+        // 모은 병합·대기 중인 머지음·콤보 캐시를 버린다(라운드 시작·일시정지·비활성화).
         private void ClearMergeChannel()
         {
             _mergeLevels.Clear();
             _pendingMerges.Clear();
+            _dueMerges.Clear();
             _combo = 0;
         }
 
@@ -388,6 +400,13 @@ namespace Game.Feedback
         {
             // 머지음(빈 mergeScale, minPitch > maxPitch 등): 검사는 AudioMath.MergePitch가 하므로 기준 음을 한 번 계산해 본다.
             MergePitch(1, 0);
+            RequireNonNegative(_settings.MergeStagger, "mergeStagger");
+            if (_settings.BigMergeLevel < 2)
+                throw new ArgumentOutOfRangeException("bigMergeLevel", _settings.BigMergeLevel, "bigMergeLevel은 2 이상이어야 합니다.");
+
+            // 발사음: 피치 = max(fireMinPitch, 1 + firePitchPerLevel × (레벨 − 1))이고 AudioManager.PlaySfx가 0 이하·NaN 피치를 예외로 막는다(Fired마다 터지기 전에 여기서).
+            RequirePositive(_settings.FireMinPitch, "fireMinPitch");
+            RequireFinite(_settings.FirePitchPerLevel, "firePitchPerLevel");
 
             // 셰이크: TraumaShake가 감쇠·trauma·최대 이동(× 세기)의 음수·NaN·무한대를 예외로 막는다.
             // 노이즈 속도가 NaN·무한대면 노이즈 샘플이 NaN이 되어 같은 예외가 난다.
