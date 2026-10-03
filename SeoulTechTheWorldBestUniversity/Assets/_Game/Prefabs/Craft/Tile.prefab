@@ -292,3 +292,4 @@ MonoBehaviour:
   - {r: 0.93, g: 0.77, b: 0.25, a: 1}
   - {r: 0.93, g: 0.76, b: 0.18, a: 1}
   popScale: 1.2
+  labelPunchScale: 1.2

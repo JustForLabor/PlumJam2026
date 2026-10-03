@@ -6,7 +6,7 @@ namespace Game.Craft
 {
     /// <summary>
     /// 블록 1개 표시. 숫자 = IPowerFormula.PowerOf(Level)의 약식 표기(NumberFormat.Compact), 색은 레벨별.
-    /// 이동·생성·병합 연출은 스스로 진행한다(scaled 시간이라 일시정지·히트스톱 때 함께 멈춤). 풀은 CraftGridView가 소유.
+    /// 이동·생성·병합 연출(병합 팝 + 숫자 펀치)은 스스로 진행한다(scaled 시간이라 일시정지·히트스톱 때 함께 멈춤). 풀은 CraftGridView가 소유.
     /// </summary>
     public sealed class TileView : MonoBehaviour
     {
@@ -23,10 +23,13 @@ namespace Game.Craft
         };
         [Tooltip("병합 팝 때 최대 배율")]
         [SerializeField] private float popScale = 1.2f;
+        [Tooltip("병합 팝과 함께 숫자만 더 튀는 최대 배율(블록 팝 배율에 곱해짐). 1이면 숫자 펀치 없음. 제안값, 튜닝 필요")]
+        [Min(1f)] [SerializeField] private float labelPunchScale = 1.2f;
 
         private IPowerFormula _formula;
         private TileData _tile;
         private Vector3 _baseScale = Vector3.one;
+        private Vector3 _labelBaseScale = Vector3.one;
 
         private Vector3 _moveFrom;
         private Vector3 _moveTo;
@@ -37,6 +40,9 @@ namespace Game.Craft
         private ScaleAnim _scaleAnim;
         private float _scaleTime;
         private float _scaleDuration;
+
+        private float _punchTime;
+        private float _punchDuration; // > 0이면 숫자 펀치 중
 
         public TileData Tile => _tile;
 
@@ -49,6 +55,8 @@ namespace Game.Craft
                 return;
             }
             _baseScale = transform.localScale;
+            if (label != null)
+                _labelBaseScale = label.transform.localScale;
         }
 
         /// <summary>활성화 전에 호출. 구독은 OnEnable, 해제는 OnDisable.</summary>
@@ -107,8 +115,15 @@ namespace Game.Craft
         /// <summary>크기 0 → 1로 나타남.</summary>
         public void PlaySpawn(float duration) => StartScale(ScaleAnim.Spawn, duration);
 
-        /// <summary>크기 1 → popScale → 1로 튐.</summary>
-        public void PlayMergePop(float duration) => StartScale(ScaleAnim.Pop, duration);
+        /// <summary>
+        /// 크기 1 → popScale → 1로 튀고, 숫자는 같은 시간 동안 그 위에 labelPunchScale만큼 더 튄다(숫자 펀치).
+        /// CraftGridView는 슬라이드가 끝난 뒤(SyncViews) 병합 결과 블록에만 부른다. duration ≤ 0이면 둘 다 즉시 원래 크기.
+        /// </summary>
+        public void PlayMergePop(float duration)
+        {
+            StartScale(ScaleAnim.Pop, duration);
+            StartPunch(duration);
+        }
 
         private void Update()
         {
@@ -137,6 +152,20 @@ namespace Game.Craft
                     transform.localScale = _baseScale;
                 }
             }
+
+            if (_punchDuration > 0f)
+            {
+                _punchTime += dt;
+                float t = Mathf.Clamp01(_punchTime / _punchDuration);
+                // 앞쪽 1/4 지점에서 최대 → 천천히 복귀(블록 팝보다 먼저 치고 빠지는 느낌)
+                float factor = 1f + (labelPunchScale - 1f) * Mathf.Sin(Mathf.Sqrt(t) * Mathf.PI);
+                label.transform.localScale = _labelBaseScale * factor;
+                if (t >= 1f)
+                {
+                    _punchDuration = 0f;
+                    label.transform.localScale = _labelBaseScale;
+                }
+            }
         }
 
         private void StartScale(ScaleAnim anim, float duration)
@@ -154,6 +183,17 @@ namespace Game.Craft
             transform.localScale = anim == ScaleAnim.Spawn ? Vector3.zero : _baseScale;
         }
 
+        /// <summary>숫자 펀치 시작. 숫자가 없거나 duration ≤ 0이면 원래 크기로만 맞춘다.</summary>
+        private void StartPunch(float duration)
+        {
+            if (label == null)
+                return;
+
+            label.transform.localScale = _labelBaseScale;
+            _punchTime = 0f;
+            _punchDuration = duration > 0f ? duration : 0f;
+        }
+
         private void StopAnimations()
         {
             if (_moveDuration > 0f)
@@ -161,6 +201,9 @@ namespace Game.Craft
             _moveDuration = 0f;
             _scaleAnim = ScaleAnim.None;
             transform.localScale = _baseScale;
+            _punchDuration = 0f;
+            if (label != null)
+                label.transform.localScale = _labelBaseScale;
         }
 
         // IPowerFormula.Changed는 발행 쪽(PowerFormula)이 EventManager.Invoke로 핸들러를 격리한다.

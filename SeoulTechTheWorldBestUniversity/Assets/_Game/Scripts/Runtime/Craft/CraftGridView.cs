@@ -36,7 +36,7 @@ namespace Game.Craft
         [SerializeField] private int seed;
         [Tooltip("슬라이드 시간(초)")]
         [Min(0f)] [SerializeField] private float moveDuration = 0.12f;
-        [Tooltip("생성·병합 팝 시간(초)")]
+        [Tooltip("생성·병합 팝(병합은 숫자 펀치 포함) 시간(초). 슬라이드가 끝난 뒤 재생")]
         [Min(0f)] [SerializeField] private float popDuration = 0.1f;
 
         [Header("개인 씬 전용")]
