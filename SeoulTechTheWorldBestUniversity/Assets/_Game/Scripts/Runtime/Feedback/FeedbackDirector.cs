@@ -43,15 +43,14 @@ namespace Game.Feedback
             }
             _settings = Instantiate(settings);
 
-            // 설정 SO 입력 경계: 머지음 값(빈 mergeScale, minPitch > maxPitch 등)이 잘못되면 첫 머지에서 터지기 전에 알리고 꺼진다.
-            // 검사는 AudioMath.MergePitch가 하므로 기준 음을 한 번 계산해 본다.
+            // 설정 SO 입력 경계: 값이 잘못되면(빈 mergeScale, minPitch > maxPitch, 음수·NaN trauma 등) 첫 이벤트에서 터지기 전에 알리고 꺼진다.
             try
             {
-                MergePitch(1, 0);
+                ValidateSettings();
             }
             catch (ArgumentException e)
             {
-                Debug.LogError($"[Feedback] FeedbackDirector: {settings.name}의 머지음 설정이 잘못되었습니다. {e.Message}", this);
+                Debug.LogError($"[Feedback] FeedbackDirector: {settings.name}의 설정이 잘못되었습니다. {e.Message}", this);
                 Destroy(_settings);
                 _settings = null;
                 enabled = false;
@@ -219,6 +218,65 @@ namespace Game.Feedback
         {
             if (_settings.SfxEnabled)
                 AudioManager.PlaySfx(id, volumeScale, pitch);
+        }
+
+        // ── 설정 검사 ─────────────────────────────────────────
+
+        /// <summary>
+        /// 설정 SO 입력 경계. 그대로 두면 이벤트마다(셰이크는 매 프레임) 예외가 날 값을 Awake에서 한 번에 잡는다.
+        /// 인스펙터는 [Min]·[Range]로 먼저 막지만 YAML 직접 수정·NaN은 그대로 들어온다.
+        /// </summary>
+        /// <exception cref="ArgumentException">잘못된 값(필드 이름과 값을 메시지에 담는다)</exception>
+        private void ValidateSettings()
+        {
+            // 머지음(빈 mergeScale, minPitch > maxPitch 등): 검사는 AudioMath.MergePitch가 하므로 기준 음을 한 번 계산해 본다.
+            MergePitch(1, 0);
+
+            // 셰이크: TraumaShake가 감쇠·trauma·최대 이동(× 세기)의 음수·NaN·무한대를 예외로 막는다.
+            // 노이즈 속도가 NaN·무한대면 노이즈 샘플이 NaN이 되어 같은 예외가 난다.
+            RequireNonNegative(_settings.ShakeIntensity, "shakeIntensity");
+            RequireNonNegative(_settings.ShakeMaxOffset, "shakeMaxOffset");
+            RequireNonNegative(_settings.ShakeMaxOffset * _settings.ShakeIntensity, "shakeMaxOffset × shakeIntensity");
+            RequireNonNegative(_settings.ShakeFrequency, "shakeFrequency");
+            RequireNonNegative(_settings.TraumaDecayPerSec, "traumaDecayPerSec");
+            RequireNonNegative(_settings.KillTrauma, "killTrauma");
+            RequireNonNegative(_settings.BossKillTrauma, "bossKillTrauma");
+            RequireNonNegative(_settings.LineHitTrauma, "lineHitTrauma");
+            RequireNonNegative(_settings.BossWarningTrauma, "bossWarningTrauma");
+            RequireNonNegative(_settings.BigMergeTrauma, "bigMergeTrauma");
+
+            // 그리드 흔들림: Wiggle.Evaluate가 시간·왕복 횟수 0 이하를 예외로 막는다.
+            RequireNonNegative(_settings.WiggleAmplitude, "wiggleAmplitude");
+            RequirePositive(_settings.WiggleDuration, "wiggleDuration");
+            if (_settings.WiggleCycles < 1)
+                throw new ArgumentOutOfRangeException("wiggleCycles", _settings.WiggleCycles, "wiggleCycles는 1 이상이어야 합니다.");
+
+            // 히트스톱: RequestHitStop이 (초 × hitStopScale)의 음수·NaN·무한대를 예외로 막는다.
+            RequireNonNegative(_settings.HitStopScale, "hitStopScale");
+            RequireHitStop(_settings.KillHitStop, "killHitStop");
+            RequireHitStop(_settings.BossKillHitStop, "bossKillHitStop");
+            RequireHitStop(_settings.LineHitStop, "lineHitStop");
+        }
+
+        /// <exception cref="ArgumentOutOfRangeException">seconds 또는 seconds × hitStopScale이 음수·NaN·무한대</exception>
+        private void RequireHitStop(float seconds, string field)
+        {
+            RequireNonNegative(seconds, field);
+            RequireNonNegative(seconds * _settings.HitStopScale, field + " × hitStopScale");
+        }
+
+        /// <exception cref="ArgumentOutOfRangeException">음수·NaN·무한대</exception>
+        private static void RequireNonNegative(float value, string field)
+        {
+            if (!(value >= 0f) || float.IsInfinity(value))
+                throw new ArgumentOutOfRangeException(field, value, $"{field}는 0 이상의 유한한 값이어야 합니다.");
+        }
+
+        /// <exception cref="ArgumentOutOfRangeException">0 이하·NaN·무한대</exception>
+        private static void RequirePositive(float value, string field)
+        {
+            if (!(value > 0f) || float.IsInfinity(value))
+                throw new ArgumentOutOfRangeException(field, value, $"{field}는 0보다 큰 유한한 값이어야 합니다.");
         }
 
         /// <exception cref="InvalidOperationException">Awake 전이거나 Awake 검증에 실패해 settings 복사본이 없음</exception>
