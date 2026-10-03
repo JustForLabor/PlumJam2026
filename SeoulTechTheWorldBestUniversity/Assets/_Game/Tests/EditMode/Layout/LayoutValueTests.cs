@@ -97,6 +97,22 @@ namespace Game.Tests.LayoutTests
         }
     }
 
+    public class LayoutRegionTests
+    {
+        // 앵커가 씬·프리팹에 숫자로 저장한다. 숫자가 바뀌면 이미 배치된 앵커가 에러 없이 다른 영역을 가리킨다.
+        [TestCase(LayoutRegion.SafeArea, 0)]
+        [TestCase(LayoutRegion.Column, 1)]
+        [TestCase(LayoutRegion.Hud, 2)]
+        [TestCase(LayoutRegion.Battlefield, 3)]
+        [TestCase(LayoutRegion.TurretLine, 4)]
+        [TestCase(LayoutRegion.Grid, 5)]
+        [TestCase(LayoutRegion.ActionBar, 6)]
+        public void Value_SerializedInScenes_StaysFixed(LayoutRegion region, int expected)
+        {
+            Assert.That((int)region, Is.EqualTo(expected));
+        }
+    }
+
     public class LayoutSpecTests
     {
         [Test]
