@@ -6,6 +6,12 @@
 |---|---|---|
 | T05 PNG 21종 | `AgentScripts/BuildT05Art.cs`가 도형·패턴을 생성. 외부 이미지·텍스처를 복사하지 않음 | 생성 코드로 출처를 보존. 별도 외부 미술 에셋 고지 없음 |
 | T05 WAV 8종 | 같은 코드에서 파형 합성. 외부 녹음·샘플 사용 없음 | 생성 코드로 출처를 보존. 별도 외부 음원 고지 없음 |
+| BossKill.wav | 사용자 직접 제작(2026-10-04 사용자 확인) | 직접 제작 에셋으로 프로젝트에 제공. 별도 외부 라이선스 고지 없음 |
+| GameOver.wav | 사용자 직접 제작(2026-10-04 사용자 확인) | 직접 제작 에셋으로 프로젝트에 제공. 별도 외부 라이선스 고지 없음 |
+| GameStart.wav | 사용자 직접 제작(2026-10-04 사용자 확인) | 직접 제작 에셋으로 프로젝트에 제공. 별도 외부 라이선스 고지 없음 |
+| MergeBig.wav | 사용자 직접 제작(2026-10-04 사용자 확인) | 직접 제작 에셋으로 프로젝트에 제공. 별도 외부 라이선스 고지 없음 |
+| UiBack.wav | 사용자 직접 제작(2026-10-04 사용자 확인) | 직접 제작 에셋으로 프로젝트에 제공. 별도 외부 라이선스 고지 없음 |
+| WaveStart.wav | 사용자 직접 제작(2026-10-04 사용자 확인) | 직접 제작 에셋으로 프로젝트에 제공. 별도 외부 라이선스 고지 없음 |
 | 기존 EnemyPlaceholder | `AgentScripts/BuildEnemyDemo.cs`의 흰 사각형 생성 코드 | 외부 이미지 사용 없음 |
 | Pretendard Bold | [공식 저장소](https://github.com/orioncactus/pretendard), revision `7aeb0698819be2b4097dae8ec8fe6a795e5cf3ae`, `packages/pretendard/dist/public/static/alternative/Pretendard-Bold.ttf`. SIL OFL 1.1; Pretendard·Source·Inter·M PLUS 1 등의 Reserved Font Name 포함 | 원본 TTF 무수정, 저작권·OFL 전문 보존. 프로젝트 SDF 변환본과 family를 `PJ Korean UI SDF` / `PJ Korean UI`로 명명. 파생 글꼴도 OFL로 유지 |
 | Black Ops One | [Google Fonts 공식 파일](https://github.com/google/fonts/tree/main/ofl/blackopsone), 2026-10-03 다운로드. SIL OFL 1.1 | 원본 TTF 무수정, 저작권·OFL 전문 보존. 프로젝트 ASCII SDF 변환본 `PJ Display SDF` / `PJ Display`, 한글 fallback 연결. 파생 글꼴도 OFL로 유지 |
