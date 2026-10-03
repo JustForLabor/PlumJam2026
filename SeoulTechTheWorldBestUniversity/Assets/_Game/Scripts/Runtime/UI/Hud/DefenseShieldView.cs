@@ -18,10 +18,11 @@ namespace Game.UI
         {
             line = GetComponent<SpriteRenderer>();
             field = playfield.Value;
-            if (field == null || line.sprite == null)
+            if (line == null || field == null || line.sprite == null)
             {
-                Debug.LogError("[UI] DefenseShieldView: playfield와 실드 스프라이트를 연결하세요.", this);
-                line.enabled = false; enabled = false;
+                Debug.LogError("[UI] DefenseShieldView: SpriteRenderer, playfield와 실드 스프라이트를 연결하세요.", this);
+                if (line != null) line.enabled = false;
+                enabled = false;
             }
         }
         private void OnEnable()
