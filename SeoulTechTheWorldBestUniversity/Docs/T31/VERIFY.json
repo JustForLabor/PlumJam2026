@@ -1,0 +1,25 @@
+{
+  "date": "2026-10-04",
+  "unityVersion": "6000.0.42f1",
+  "baseMain": "512783a",
+  "metaTests": { "rules": 11, "progress": 22, "saveDataRules": 12, "passed": 45, "failed": 0 },
+  "editMode": { "passed": 713, "failed": 0, "skipped": 0 },
+  "storage": { "roundTrip": "PASS", "corruptCases": 5, "expectedWarnings": 5, "nullSaveExpectedErrors": 1, "rawBackup": "PASS" },
+  "play": {
+    "purchaseImmediateSave": "PASS",
+    "markSeenImmediateSave": "PASS",
+    "noPerKillSave": "PASS",
+    "roundEndedWithoutDoubleReward": "PASS",
+    "abandonedRoundKeepsEarnings": "PASS",
+    "applicationPauseCallback": "PASS",
+    "eventUnsubscribeAndReenable": "PASS",
+    "applicationQuitCallback": "PASS",
+    "menuCurrencyLabel": "PASS",
+    "restartPersistence": { "currency": 48, "baseDamageLevel": 2, "tutorialSeen": true },
+    "normalConsoleErrors": 0,
+    "normalConsoleWarnings": 0,
+    "userSaveRestored": true
+  },
+  "uniqueAssetGuids": 437,
+  "notVerified": [ "Android real-device background and relaunch", "final balance values", "MainScene integration" ]
+}
