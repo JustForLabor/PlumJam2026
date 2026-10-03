@@ -15,15 +15,15 @@ namespace Game.Combat
 
     /// <summary>
     /// 피격 뒤 유도탄 처리 규칙(T12, 10/3 결정). 위에서부터 처음 맞는 것:
-    ///   이월 강화를 샀고 처치했고 Overflow &gt; 0 → CarryOver, 다음 위력 = Overflow.
-    ///   그 밖(처치 못 함·딱 맞게 처치·이월 강화 없음) → Expire, 다음 위력 = 0.
+    ///   이월이 켜졌고 처치했고 Overflow &gt; 0 → CarryOver, 다음 위력 = Overflow.
+    ///   그 밖(처치 못 함·딱 맞게 처치·이월 꺼짐) → Expire, 다음 위력 = 0.
     /// hit는 살아 있는 대상의 결과(HitRule.Resolve, Damage ≥ 1)여야 한다. Missile은 Step 시작에서 목표 생존을 확인하고
     /// 그 사이 다른 코드가 끼지 않으므로 죽은 대상의 결과(default, Damage 0)가 오는 것은 호출 쪽 오류다.
     /// HitResult는 HitRule.Resolve만 만들므로 Killed·Damage·Overflow는 서로 어긋나지 않는다.
     /// </summary>
     public static class MissileHit
     {
-        /// <param name="carryOverEnabled">이월 강화를 샀는지(FireController가 라운드 시작 때 읽어 둔 값)</param>
+        /// <param name="carryOverEnabled">이월이 켜졌는지(CombatConfig 기본 켜짐 또는 이월 강화, FireController가 라운드 시작 때 읽어 둔 값)</param>
         /// <param name="power">ReceiveHit에 넘긴 지금 위력</param>
         /// <param name="hit">살아 있는 대상의 ReceiveHit 결과</param>
         /// <param name="nextPower">CarryOver = Overflow, Expire = 0</param>
