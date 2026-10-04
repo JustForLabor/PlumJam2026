@@ -60,5 +60,28 @@ namespace Game.Tests.CraftTests
         {
             Assert.That(() => CraftUpgradeRules.RefillAt(baseRefill, level), Throws.TypeOf<ArgumentOutOfRangeException>());
         }
+
+        [TestCase(2, 0, 2)]
+        [TestCase(2, 3, 5)]
+        [TestCase(2, 14, 16)]           // 4×4 = 16칸에 딱 맞음
+        [TestCase(2, 100, 16)]          // 칸 수에서 멈춤
+        [TestCase(2, int.MaxValue, 16)] // 넘침 없이 칸 수
+        public void RefillOnBoard_Level_AddsLevelUpToCellCount(int baseRefill, int level, int expected)
+        {
+            Assert.That(CraftUpgradeRules.RefillOnBoard(baseRefill, level, new BoardRules(4, 4, 0)), Is.EqualTo(expected));
+        }
+
+        [TestCase(-1, 0)]
+        [TestCase(2, -1)]
+        public void RefillOnBoard_NegativeInput_ThrowsArgumentOutOfRange(int baseRefill, int level)
+        {
+            Assert.That(() => CraftUpgradeRules.RefillOnBoard(baseRefill, level, new BoardRules(4, 4, 0)), Throws.TypeOf<ArgumentOutOfRangeException>());
+        }
+
+        [Test]
+        public void RefillOnBoard_NullBoard_ThrowsArgumentNull()
+        {
+            Assert.That(() => CraftUpgradeRules.RefillOnBoard(2, 1, null), Throws.TypeOf<ArgumentNullException>());
+        }
     }
 }
