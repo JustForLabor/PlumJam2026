@@ -112,8 +112,9 @@ namespace Game.Enemies
                 Rect bounds = field.BattlefieldWorld;
                 // X01 already includes the margin. Apply it once, as the public SpawnRequest contract requires.
                 // 목표 HP(절대값)는 hpScale로 넘긴다. Enemy.Init이 round(data.Hp × hpScale)로 정확히 되돌린다(WaveRules.HpScale 참고).
+                // 낙하 속도는 그 웨이브의 배율을 speedScale로 넘긴다(일반 적·보스 공통, 10/4).
                 Spawn(data, new Vector3(bounds.xMin + bounds.width * item.X01, bounds.yMax + bounds.height * spawnOffsetRatio, 0f),
-                    WaveRules.HpScale(data.Hp, item.Hp));
+                    WaveRules.HpScale(data.Hp, item.Hp), schedule.Rules.SpeedScaleAt(item.Wave));
             }
         }
         public Enemy Spawn(EnemyData data, Vector3 position, float hpScale = 1f, float speedScale = 1f)

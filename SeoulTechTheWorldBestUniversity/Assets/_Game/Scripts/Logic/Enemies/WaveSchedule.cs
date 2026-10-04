@@ -8,8 +8,8 @@ namespace Game.Enemies
     /// Start·Tick이 끝나면 예정 시각 ≤ Elapsed인 항목이 모두 시간 순서대로 output에 들어가 있다
     /// (dt가 커서 여러 웨이브를 한 번에 건너도 순서가 같다). 한 웨이브 안에서는 WaveStarted가 그 웨이브의 Spawn보다 먼저다.
     ///   일반 웨이브: Count(w)마리를 웨이브 시작 + i × WaveSeconds / Count(w) (i = 0..Count(w)−1)에.
-    ///   보스 웨이브: 보스 1마리를 웨이브 시작에, 일반 n = Count(w) − k마리를 웨이브 시작 + i × WaveSeconds / (n + 1) (i = 1..n)에.
-    ///   보스 HP = 보스로 바뀐 일반 적 k마리가 가졌을 HP의 합(종류는 일반 스폰처럼 무작위로 뽑는다. 종류가 하나면 HP(w) × k).
+    ///   보스 웨이브: 보스 1마리를 웨이브 시작에, 일반 n = Count(w)마리를 웨이브 시작 + i × WaveSeconds / (n + 1) (i = 1..n)에(보스는 추가, 10/4).
+    ///   보스 HP = 일반 적 k마리 HP의 합, k = Rules.BossHpMultiplier(w)(종류는 일반 스폰처럼 무작위로 뽑는다. 종류가 하나면 HP(w) × k).
     /// 웨이브 시계는 적이 살아 있어도(보스 포함) 멈추지 않는다.
     /// 일반 적 종류(Normals 인덱스)와 가로 위치는 주어진 System.Random으로 뽑는다(T14와 같이 종류 → 위치 순).
     /// </summary>
@@ -119,7 +119,7 @@ namespace Game.Enemies
         private WaveEvent SpawnBoss(double at)
         {
             long hp = 0;
-            for (int i = Rules.BossReplacedCount(Wave); i > 0; i--)
+            for (int i = Rules.BossHpMultiplier(Wave); i > 0; i--)
                 hp = Math.Min(int.MaxValue, hp + Rules.HpAt(normalHps[random.Next(normalHps.Length)], Wave));
             return WaveEvent.Boss(Wave, NextX01(), (int)hp, at);
         }

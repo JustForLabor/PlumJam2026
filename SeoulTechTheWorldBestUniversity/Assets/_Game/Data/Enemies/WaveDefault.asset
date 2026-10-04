@@ -14,9 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   WaveSeconds: 30
   HpGrowthPerWave: 0.25
+  SpeedGrowthPerWave: 0.03
+  MaxSpeedScale: 2
   BaseCount: 10
   CountStepWaves: 5
-  CountStep: 5
+  CountStep: 0
   MaxCount: 60
   BossEvery: 10
   BossRatio: 0.5
