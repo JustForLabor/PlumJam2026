@@ -9,6 +9,8 @@ namespace Game.Enemies
     /// <summary>
     /// WaveData의 웨이브 일정(WaveSchedule)대로 EnemyData별 풀에서 적을 스폰한다(T14·T19). RoundStarted에 1웨이브를 시작하고 Playing일 때만 scaled dt로 진행한다.
     /// 웨이브마다 EventManager.WaveStarted(wave, isBoss)를 한 번, 그 웨이브의 스폰보다 먼저 발행한다(1웨이브는 RoundStarted 처리 중에 바로).
+    /// 10/5 T44: 필드가 비었는지(EnemyRegistry.Alive)와 빠른 진행 여부를 일정에 넘겨 소탕 → WaveCleared·WaveCountdown(쉬는 시간) → WaveStarted로 진행한다.
+    /// 빠른 진행은 FastSpawnToggleRequested로 바꾸고(Playing일 때만) FastSpawnChanged로 알린다. 마지막 상태는 별도 PlayerPrefs 키에 기억한다(Meta 저장과 무관, 처음엔 꺼짐).
     /// </summary>
     public sealed class EnemySpawner : MonoBehaviour, IEnemySpawner
     {
@@ -30,6 +32,10 @@ namespace Game.Enemies
         private bool running, configured, clearing;
         private int generation;
         private int startWave = 1; // 일반 빌드에서는 항상 1. 개발 빌드·에디터만 DebugStartWave로 바꾼다.
+        private const string FastSpawnKey = "PlumJam.FastSpawn"; // 빠른 진행 마지막 상태(1 = 켜짐). Meta SaveData와 따로 둔다(10/5 T44).
+        private bool fastSpawn;
+        /// <summary>빠른 진행 토글 상태(10/5 T44). 새 라운드·재시작에도 유지된다.</summary>
+        public bool FastSpawn => fastSpawn;
         /// <summary>현재 웨이브(라운드 밖 0)와 보스 웨이브 여부. 이번 프레임 일정을 처리한 뒤의 값이다.</summary>
         public int Wave => schedule != null ? schedule.Wave : 0;
         public bool IsBossWave => schedule != null && schedule.IsBossWave;
@@ -63,6 +69,7 @@ namespace Game.Enemies
                 throw new ArgumentOutOfRangeException(nameof(spawnOffsetRatio), "출발 높이 비율은 유한한 0 이상의 값이어야 합니다.");
             schedule = waveData.CreateSchedule(seed == 0 ? new System.Random() : new System.Random(seed)); // Validate 포함
             contact = contactRule != null ? contactRule.Create() : new PointContactRule(); configured = true;
+            fastSpawn = PlayerPrefs.GetInt(FastSpawnKey, 0) == 1;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             gameObject.AddComponent<DevWaveJump>().spawner = this; // 메뉴의 시작 웨이브 버튼(개발 전용). 씬에 저장하지 않으려고 실행 중에 붙인다.
 #endif
@@ -70,12 +77,12 @@ namespace Game.Enemies
         private void OnEnable()
         {
             if (!configured) return;
-            EventManager.RoundStarted += StartRound; EventManager.StateChanged += StateChanged;
+            EventManager.RoundStarted += StartRound; EventManager.StateChanged += StateChanged; EventManager.FastSpawnToggleRequested += OnFastSpawnToggleRequested;
             SetRunning(GameManager.Instance != null && GameManager.Instance.State == GameState.Playing);
         }
         private void OnDisable()
         {
-            EventManager.RoundStarted -= StartRound; EventManager.StateChanged -= StateChanged;
+            EventManager.RoundStarted -= StartRound; EventManager.StateChanged -= StateChanged; EventManager.FastSpawnToggleRequested -= OnFastSpawnToggleRequested;
             SetRunning(false); if (configured) { DespawnAll(); schedule.Reset(); }
         }
         private void StartRound()
@@ -86,6 +93,15 @@ namespace Game.Enemies
             // 1웨이브는 라운드 시작과 함께: WaveStarted(1)과 0초 스폰을 RoundStarted 안에서 바로 처리한다(RoundStats·HUD 초기값).
             // 아직 StateChanged(→Playing) 전이라 running은 보지 않는다. 개발 빌드에서 시작 웨이브를 골랐으면 그 웨이브가 첫 웨이브다.
             events.Clear(); schedule.Start(events, startWave); Apply(false);
+            EventManager.RaiseFastSpawnChanged(fastSpawn); // HUD 토글 초기값(10/5 T44)
+        }
+        // 빠른 진행 토글(10/5 T44). Playing이 아니면 무시(UI 이벤트 규칙). 바뀌면 바로 저장하고 알린다.
+        private void OnFastSpawnToggleRequested(bool on)
+        {
+            if (!running || on == fastSpawn) return;
+            fastSpawn = on;
+            PlayerPrefs.SetInt(FastSpawnKey, on ? 1 : 0); PlayerPrefs.Save();
+            EventManager.RaiseFastSpawnChanged(on);
         }
         private void StateChanged(GameState from, GameState to)
         {
@@ -96,7 +112,8 @@ namespace Game.Enemies
         private void Update()
         {
             if (!running || !configured) return;
-            events.Clear(); schedule.Tick(Time.deltaTime, events); Apply(true);
+            // 필드가 비었는지는 이번 프레임 일정을 처리하기 전 값(처치·방어선 도달로 빠진 적 반영). 쉬는 시간·소탕 판정은 WaveSchedule이 한다.
+            events.Clear(); schedule.Tick(Time.deltaTime, registry.Alive.Count == 0, fastSpawn, events); Apply(true);
         }
         // 일정 항목을 순서대로 처리한다(WaveStarted 발행 → 그 웨이브의 스폰). 처리 중 라운드 정리(DespawnAll)가 끼어들거나,
         // Update에서 온 경우 정지(running = false)되면 남은 항목은 버린다(T14와 같음).
@@ -108,6 +125,8 @@ namespace Game.Enemies
                 if (version != generation || (requireRunning && !running)) break;
                 var item = events[i];
                 if (item.Kind == WaveEventKind.WaveStarted) { EventManager.RaiseWaveStarted(item.Wave, item.IsBoss); continue; }
+                if (item.Kind == WaveEventKind.WaveCleared) { EventManager.RaiseWaveCleared(item.Wave, item.IsBoss, schedule.IntermissionSeconds); continue; }
+                if (item.Kind == WaveEventKind.Countdown) { EventManager.RaiseWaveCountdown(item.Wave, item.IsBoss, item.SecondsLeft); continue; }
                 var data = item.IsBoss ? waveData.Boss : waveData.Normals[item.TypeIndex];
                 Rect bounds = field.BattlefieldWorld;
                 // X01 already includes the margin. Apply it once, as the public SpawnRequest contract requires.

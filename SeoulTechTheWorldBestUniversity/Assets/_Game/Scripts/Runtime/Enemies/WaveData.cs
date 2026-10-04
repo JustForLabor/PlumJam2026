@@ -12,8 +12,12 @@ namespace Game.Enemies
     public sealed class WaveData : ScriptableObject
     {
         [Header("웨이브")]
-        [Tooltip("웨이브 길이(초). 라운드 시작 = 1웨이브, 경계 시각은 다음 웨이브. 웨이브는 끝나지 않는다.")]
+        [Tooltip("웨이브 제한 시간(초, 쉬는 시간 제외). 이 시간이 지나면 남은 적이 있어도 쉬는 시간 없이 다음 웨이브. 적은 이 시간에 고르게 나온다. 웨이브는 끝없이 이어진다.")]
         [Min(0.01f)] public float WaveSeconds = 30f;
+        [Tooltip("소탕(예정 스폰이 다 나왔고 필드가 빔) 뒤 다음 웨이브까지 쉬는 시간(초, 10/5 T44). 0 = 바로 다음 웨이브. 시간 초과로 넘어갈 때는 쉬지 않는다.")]
+        [Min(0f)] public float IntermissionSeconds = 3f;
+        [Tooltip("빠른 진행 토글을 켰을 때 웨이브 적을 모두 내보내는 시간(초, 10/5 T44). 스폰 시계 배속 = WaveSeconds ÷ 이 값(30 ÷ 10 = 3배). WaveSeconds 이상이면 빨라지지 않는다.")]
+        [Min(0.01f)] public float FastSpawnSeconds = 10f;
         [Tooltip("웨이브당 일반 적 HP 복리 증가율(0.25 = 웨이브마다 ×1.25). HP(w) = round(기본 HP × (1 + 증가율)^(w−1)).")]
         [Min(0f)] public float HpGrowthPerWave = 0.25f;
         [Tooltip("웨이브당 낙하 속도 복리 증가율(0.03 = 웨이브마다 +3%, 0 = 속도 고정). 배율(w) = min(MaxSpeedScale, (1 + 증가율)^(w−1)), 일반 적·보스 모두 EnemyData 속도에 곱한다.")]
@@ -42,6 +46,10 @@ namespace Game.Enemies
         /// <summary>값과 참조를 검사한다. 잘못되면 에셋 이름과 원인을 담은 ArgumentException(수치 오류는 InnerException에 원래 예외).</summary>
         public void Validate()
         {
+            if (!(IntermissionSeconds >= 0f) || float.IsInfinity(IntermissionSeconds))
+                throw new ArgumentException($"[Enemies] WaveData '{name}': IntermissionSeconds({IntermissionSeconds})는 0 이상의 유한한 값이어야 합니다.");
+            if (!(FastSpawnSeconds > 0f) || float.IsInfinity(FastSpawnSeconds))
+                throw new ArgumentException($"[Enemies] WaveData '{name}': FastSpawnSeconds({FastSpawnSeconds})는 0보다 큰 유한한 값이어야 합니다.");
             if (!(XMargin01 >= 0f && XMargin01 < 0.5f))
                 throw new ArgumentException($"[Enemies] WaveData '{name}': XMargin01({XMargin01})은 0 이상 0.5 미만이어야 합니다.");
             if (Normals == null || Normals.Length == 0)
@@ -79,7 +87,7 @@ namespace Game.Enemies
             Validate();
             var hps = new int[Normals.Length];
             for (int i = 0; i < hps.Length; i++) hps[i] = Normals[i].Hp;
-            return new WaveSchedule(CreateRules(), XMargin01, hps, random);
+            return new WaveSchedule(CreateRules(), XMargin01, hps, random, IntermissionSeconds, FastSpawnSeconds);
         }
     }
 }

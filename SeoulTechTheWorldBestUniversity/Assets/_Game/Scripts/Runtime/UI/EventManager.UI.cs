@@ -34,6 +34,10 @@ namespace Game.Core
         public static event Action MenuRequested;
         public static void RaiseMenuRequested() => Invoke(MenuRequested);
 
+        /// <summary>빠른 진행 토글 버튼(10/5 T44). on = 켜려는 값. 받는 쪽(EnemySpawner)은 Playing이 아니면 무시하고, 받아들이면 FastSpawnChanged를 발행한다.</summary>
+        public static event Action<bool> FastSpawnToggleRequested;
+        public static void RaiseFastSpawnToggleRequested(bool on) => Invoke(FastSpawnToggleRequested, on);
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetUI()
         {
@@ -44,6 +48,7 @@ namespace Game.Core
             StartRequested = null;
             RestartRequested = null;
             MenuRequested = null;
+            FastSpawnToggleRequested = null;
         }
     }
 }
