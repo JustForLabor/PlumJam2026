@@ -17,5 +17,6 @@ MonoBehaviour:
   LineDamage: 3
   Reward: 10
   IsBoss: 1
+  WeakHitRatio: 0.5
   Prefab: {fileID: 1589875756067991848, guid: 353beacb5f790a346a7690829e335564, type: 3}
   Prewarm: 6
