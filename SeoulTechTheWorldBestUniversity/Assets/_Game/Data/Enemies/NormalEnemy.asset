@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 861d98179f2f1704f9ca56593026584f, type: 3}
   m_Name: NormalEnemy
   m_EditorClassIdentifier: 
-  Hp: 1
+  Hp: 3
   SpeedRatioPerSec: 0.06
   LineDamage: 1
   Reward: 1

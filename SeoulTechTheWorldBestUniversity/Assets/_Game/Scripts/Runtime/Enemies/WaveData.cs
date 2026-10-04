@@ -5,7 +5,7 @@ namespace Game.Enemies
 {
     /// <summary>
     /// 웨이브·난이도 곡선 값(T19). 공식은 Logic의 WaveRules, 시간 일정은 WaveSchedule이 맡고 이 SO는 값만 갖는다.
-    /// 기본값은 10/4 결정: 30초 웨이브, HP 웨이브당 ×1.25(복리), 낙하 속도 웨이브당 +3%(상한 2배), 적 수 10 고정(CountStep 0),
+    /// 기본값은 10/4 결정: 30초 웨이브, HP 웨이브당 ×1.12(복리, 10/5 T45 1차 조정: 0.25 → 0.12), 낙하 속도 웨이브당 +3%(상한 2배), 적 수 10 고정(CountStep 0),
     /// 10웨이브마다 일반 10마리 + 보스 1마리(보스 HP = 일반 HP × floor(10 × BossRatio) = × 5).
     /// </summary>
     [CreateAssetMenu(menuName = "Game/Enemies/Wave Data")]
@@ -18,8 +18,8 @@ namespace Game.Enemies
         [Min(0f)] public float IntermissionSeconds = 3f;
         [Tooltip("빠른 진행 토글을 켰을 때 웨이브 적을 모두 내보내는 시간(초, 10/5 T44). 스폰 시계 배속 = WaveSeconds ÷ 이 값(30 ÷ 10 = 3배). WaveSeconds 이상이면 빨라지지 않는다.")]
         [Min(0.01f)] public float FastSpawnSeconds = 10f;
-        [Tooltip("웨이브당 일반 적 HP 복리 증가율(0.25 = 웨이브마다 ×1.25). HP(w) = round(기본 HP × (1 + 증가율)^(w−1)).")]
-        [Min(0f)] public float HpGrowthPerWave = 0.25f;
+        [Tooltip("웨이브당 일반 적 HP 복리 증가율(0.12 = 웨이브마다 ×1.12). HP(w) = round(기본 HP × (1 + 증가율)^(w−1)).")]
+        [Min(0f)] public float HpGrowthPerWave = 0.12f;
         [Tooltip("웨이브당 낙하 속도 복리 증가율(0.03 = 웨이브마다 +3%, 0 = 속도 고정). 배율(w) = min(MaxSpeedScale, (1 + 증가율)^(w−1)), 일반 적·보스 모두 EnemyData 속도에 곱한다.")]
         [Min(0f)] public float SpeedGrowthPerWave = 0.03f;
         [Tooltip("낙하 속도 배율 상한(1 이상, 1 = 속도 고정).")]
