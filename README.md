@@ -1,6 +1,6 @@
 # 머지 블래스터 (Merge Blaster)
 
-> **PlumJam 2026** 출품작 · 서울과기대 3인 팀 · Android 세로 모바일 게임
+> **PlumJam 2026** 출품작 · 서울과기대 3인 팀 · Android·Windows 세로 게임 · **v1.1**
 
 2048 방식으로 블록을 합쳐 큰 숫자를 만들고, 그 숫자를 미사일 위력으로 쏘아 내려오는 적을 막는 **머지 디펜스 슈팅** 게임입니다.
 화면 위쪽은 전장, 아래쪽은 4×4 그리드입니다. 블록을 모을수록 강한 한 발을 쏠 수 있지만, 오래 모으면 적이 방어선에 닿습니다.
@@ -12,6 +12,7 @@
 - [플레이 방법](#플레이-방법)
 - [게임 규칙](#게임-규칙)
 - [상점 업그레이드](#상점-업그레이드)
+- [알려진 문제](#알려진-문제)
 - [개발 환경](#개발-환경)
 - [프로젝트 열기·실행](#프로젝트-열기실행)
 - [빌드](#빌드)
@@ -31,6 +32,9 @@
 | **발사** 버튼 | 그리드에서 가장 큰 숫자 블록 하나를 미사일로 쏨 |
 | 일시정지 버튼(HUD 오른쪽 위) | 일시정지·재개·메뉴로 나가기 |
 | 메뉴 **상점** 버튼 | 판 사이에 재화로 업그레이드 구매 |
+| 메인 메뉴에서 뒤로가기(Windows는 Esc) 2초 안에 두 번 | 게임 종료(첫 번째는 안내만) |
+
+Windows(`MergeBlaster.exe`)에서는 마우스로 조작합니다. 그리드 위에서 드래그하면 스와이프, 버튼은 클릭입니다.
 
 1. 스와이프로 블록을 합쳐 큰 숫자를 만듭니다.
 2. 적이 다가오면 **발사**를 눌러 가장 큰 블록을 쏩니다. 포대는 화면 가운데에 고정되어 있고 미사일이 알아서 적을 노립니다.
@@ -56,9 +60,10 @@
 
 ### 적·웨이브 (Enemies)
 
-- 웨이브는 30초입니다. 적 HP는 웨이브마다 10%씩(복리) 오릅니다.
-- 마릿수는 10마리에서 시작해 5웨이브마다 5마리씩 늘어납니다(최대 60).
-- 10웨이브마다 보스가 나옵니다. 그 웨이브 마릿수의 절반(k마리)을 보스 1마리로 바꾸며, 보스 HP는 일반 적 k마리를 합친 만큼이고 처치 보상은 10입니다.
+- 웨이브는 30초이고, 일반 적은 웨이브마다 **10마리로 고정**입니다.
+- 적 HP는 웨이브마다 **×1.25**(복리)로 오릅니다. 일반 적 HP는 1웨이브 1 → 10웨이브 7 → 20웨이브 69 → 30웨이브 646입니다.
+- 낙하 속도는 웨이브마다 **+3%**(복리)씩 빨라지고 **2배**에서 멈춥니다(25웨이브부터). 보스도 같은 배율로 빨라집니다.
+- 10웨이브마다 보스 웨이브입니다. **일반 적 10마리 + 보스 1마리**가 나오며, 보스가 웨이브 시작과 함께 먼저 나옵니다. 보스 HP는 그 웨이브 일반 적 HP의 5배(10웨이브 35, 20웨이브 345)이고 처치 보상은 10입니다.
 - 적이 화면 비율과 관계없이 같은 시간에 방어선에 닿도록, 속도는 '이동 거리 비율/초'로 정합니다.
 
 ---
@@ -67,15 +72,24 @@
 
 재화는 처치 보상의 합입니다(일반 적 1, 보스 10). 중간에 메뉴로 나가도 번 재화는 남습니다. 업그레이드 효과는 다음 판 시작 때 적용됩니다.
 
-| 항목 | 효과(레벨당) | 최대 레벨 | 단계별 비용 |
-| --- | --- | --- | --- |
-| 기본 데미지 | 기본 데미지 +1 (블록 숫자도 함께 오름) | 5 | 15 · 30 · 50 · 80 · 120 |
-| 최대 HP | 하트 +1 | 5 | 10 · 20 · 35 · 55 · 80 |
-| 리필 블록 | 빈 그리드를 채우는 블록 +1 (2 → 4) | 2 | 25 · 60 |
-| 치명타 확률 | 치명타 확률 +5% (치명타 = 위력 2배) | 5 | 20 · 40 · 70 · 110 · 160 |
-| 대기 미사일 칸 | 포대 위에 대기할 수 있는 미사일 +1 | 3 | 20 · 45 · 80 |
+5종 모두 **레벨 상한이 없습니다.** 아래 목록의 비용을 다 쓴 뒤에는 한 단계마다 **마지막 비용 × 1.5**씩 오릅니다(반올림, 예: 기본 데미지 6단계 180 → 7단계 270 → 8단계 405).
 
-모두 사려면 1,125가 듭니다. 밸런스 측정 기록은 [`Docs/T34/README.md`](SeoulTechTheWorldBestUniversity/Docs/T34/README.md)에 있습니다.
+| 항목 | 효과(레벨당) | 효과 상한 | 목록 비용(그 뒤 × 1.5씩) |
+| --- | --- | --- | --- |
+| 기본 데미지 | 기본 데미지 +1 (블록 숫자도 함께 오름) | 없음 | 15 · 30 · 50 · 80 · 120 |
+| 최대 HP | 하트 +1 (기본 5) | 하트 99 | 10 · 20 · 35 · 55 · 80 |
+| 리필 블록 | 빈 그리드를 채우는 블록 +1 (기본 2) | 그리드 칸 수(16) | 25 · 60 |
+| 치명타 확률 | 치명타 확률 +5% (치명타 = 위력 2배) | 100%(20레벨) | 20 · 40 · 70 · 110 · 160 |
+| 대기 미사일 칸 | 포대 위에 대기할 수 있는 미사일 +1 (기본 1) | 없음 | 20 · 45 · 80 |
+
+효과 상한에 닿은 뒤에도 살 수는 있지만 효과는 더 오르지 않습니다. 밸런스 측정 기록은 [`Docs/T34/README.md`](SeoulTechTheWorldBestUniversity/Docs/T34/README.md)에 있습니다(상한 제거·적 수 고정 이전 기준).
+
+---
+
+## 알려진 문제
+
+- [#76](https://github.com/JustForLabor/PlumJam2026/issues/76) 최대 HP를 많이 올리면 하트 줄이 화면 밖으로 넘칩니다.
+- 그 밖의 버그는 [GitHub Issues](https://github.com/JustForLabor/PlumJam2026/issues)에서 확인할 수 있습니다.
 
 ---
 
@@ -88,7 +102,7 @@
 | 입력 | Input System 1.13.1 |
 | UI | UGUI + TextMeshPro (한글 SDF 폰트) |
 | 테스트 | Unity Test Framework 1.4.6 (EditMode) |
-| 대상 | Android, 세로 고정, IL2CPP · ARM64, 60fps |
+| 대상 | Android: 세로 고정, IL2CPP · ARM64, 60fps<br>Windows: x64, Mono, 창 모드(모니터 높이의 85%, 450:960 비율 유지) |
 
 ---
 
@@ -112,20 +126,35 @@
 
 ## 빌드
 
-RC·최종 APK는 `tools/release-apk.sh`(Git Bash)로 만듭니다.
+현재 버전은 **1.1**(versionCode 11)입니다. 배포 파일은 `MergeBlaster_v1.1_<MMdd-HHmm>.apk`(Android)와 `MergeBlaster_v1.1_Win64.zip`(Windows, 압축을 풀고 `MergeBlaster.exe` 실행)입니다.
+
+### Android APK
+
+APK는 `tools/release-apk.sh`(Git Bash)로 만듭니다.
 
 ```bash
-tools/release-apk.sh build 1.0 --dry-run
+tools/release-apk.sh build 1.1 --dry-run
 ```
 
 ```bash
-tools/release-apk.sh build 1.0 --project <짧은 경로의 별도 worktree>/SeoulTechTheWorldBestUniversity
+tools/release-apk.sh build 1.1 --project <짧은 경로의 별도 worktree>/SeoulTechTheWorldBestUniversity
 ```
 
-- APK 이름은 `MergeBlaster_v<버전>_<MMdd-HHmm>.apk`, 버전은 0.9(RC) · 1.0(최종)입니다.
+```bash
+tools/release-apk.sh publish 1.1 <APK 경로> --dry-run
+```
+
+- APK 이름은 `MergeBlaster_v<버전>_<MMdd-HHmm>.apk`, 버전은 0.9(RC) · 1.0(최종) · 1.1 이후(수정판)이고 versionCode는 버전 × 10입니다.
+- `build`는 버전을 Player Settings에 반영한 뒤 일반 빌드(Development 끔)를 하고, Unity가 바꾼 부산물 파일을 되돌립니다.
 - 빌드는 `Assets/_Game/Editor/AndroidBuild.cs`의 `AndroidBuild.BuildRelease`를 batchmode로 부릅니다.
-- `publish` 명령은 main에 `v<버전>` 태그를 달고 GitHub Release에 APK를 첨부합니다.
+- `publish` 명령은 main에 `v<버전>` 태그를 달고 GitHub Release(제목 `머지 블래스터 v<버전>`)에 APK를 첨부합니다. `--dry-run`으로 먼저 확인하세요.
+- 16KB 페이지 기기 대응은 `tools/check-android-16kb.py <APK>`로 확인합니다(arm64 라이브러리 정렬 검사).
 - 자세한 옵션과 주의 사항(긴 경로, 열려 있는 에디터와 같은 폴더 금지 등)은 스크립트 머리 주석에 있습니다.
+
+### Windows
+
+- 빌드 스크립트는 없습니다. Unity에서 대상 Windows x64(Mono, Development 끔)로 빌드하면 실행 파일 `MergeBlaster.exe`가 나옵니다.
+- 창 모드로 실행되며, 시작할 때 모니터 높이의 85%에 맞춰 450:960 비율로 창 크기를 정합니다(`StandaloneWindowSizer`). 해상도를 읽지 못하면 기본 450×960 창을 씁니다.
 
 ---
 
@@ -134,7 +163,8 @@ tools/release-apk.sh build 1.0 --project <짧은 경로의 별도 worktree>/Seou
 ```text
 PlumJam2026/
 ├─ tools/
-│  └─ release-apk.sh              # RC·최종 APK 빌드·배포
+│  ├─ release-apk.sh              # APK 빌드·배포
+│  └─ check-android-16kb.py       # APK 16KB 정렬 검사
 └─ SeoulTechTheWorldBestUniversity/   # Unity 프로젝트
    ├─ Assets/
    │  ├─ Scenes/                  # MainScene, 개인 씬
