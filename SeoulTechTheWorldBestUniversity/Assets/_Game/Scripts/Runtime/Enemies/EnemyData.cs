@@ -1,4 +1,5 @@
 using System;
+using Game.Core;
 using UnityEngine;
 
 namespace Game.Enemies
@@ -17,6 +18,9 @@ namespace Game.Enemies
         [Min(0)] public int Reward = 1;
         [Tooltip("보스 여부. WaveData.Boss에는 켠 것, WaveData.Normals에는 끈 것만 넣을 수 있음(시작 때 검사).")]
         public bool IsBoss;
+        [Header("피격")]
+        [Tooltip("약한 탄(위력 < 이 적의 남은 HP)에 깎이는 HP 비율(0~1). 피해 = max(1, 내림(위력 × 이 값)), 예 0.5 = 반감(T01, 위력 10 → 5). 위력 ≥ HP면 이 값과 관계없이 처치. 맞을 때마다 읽음(10/5 T46).")]
+        [Range(0f, 1f)] public float WeakHitRatio = HitRule.DefaultWeakHitRatio;
         [Header("풀")]
         [Tooltip("이 적의 프리팹(Enemy 컴포넌트). 이 데이터의 풀을 처음 만들 때(라운드 시작) 읽음.")]
         public Enemy Prefab;
@@ -24,7 +28,7 @@ namespace Game.Enemies
         [Range(0, 256)] public int Prewarm = 6;
         public void Validate()
         {
-            if (Hp < 1 || LineDamage < 1 || Reward < 0 || Prewarm < 0 || Prewarm > 256 || Prefab == null ||
+            if (Hp < 1 || LineDamage < 1 || Reward < 0 || Prewarm < 0 || Prewarm > 256 || Prefab == null || !(WeakHitRatio >= 0f && WeakHitRatio <= 1f) ||
                 float.IsNaN(SpeedRatioPerSec) || float.IsInfinity(SpeedRatioPerSec) || SpeedRatioPerSec < 0f)
                 throw new ArgumentException("Invalid EnemyData: " + name);
         }

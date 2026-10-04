@@ -94,6 +94,17 @@ namespace Game.Combat
         public int BaseDamage => baseDamage;
         public int BaseDamagePerUpgradeLevel => baseDamagePerUpgradeLevel;
 
+        /// <summary>
+        /// 기본 데미지 강화 level일 때의 기본 데미지 = baseDamage + level × baseDamagePerUpgradeLevel(int 상한에서 멈춤).
+        /// PowerFormula와 밸런스 창 미리보기가 같은 값을 쓰도록 여기 한 곳에 둔다(10/5 T46).
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">level이 음수</exception>
+        public int BaseDamageAt(int level)
+        {
+            if (level < 0) throw new ArgumentOutOfRangeException(nameof(level), level, "강화 레벨은 0 이상이어야 합니다.");
+            long value = baseDamage + (long)level * baseDamagePerUpgradeLevel;
+            return (int)Math.Min(value, int.MaxValue);
+        }
         public bool CarryOverByDefault => carryOverByDefault;
         public float CritChancePerLevel => critChancePerLevel;
         public int CritMultiplier => critMultiplier;

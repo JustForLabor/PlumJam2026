@@ -44,6 +44,11 @@ namespace Game.Craft
         [SerializeField] private WhenFullPolicy whenFull = WhenFullPolicy.PauseSpawn;
         [Tooltip("발사로 그리드가 완전히 비면 즉시 생성할 수(개, 예 2, 0 = 끔). 리필 강화(RefillCount) 레벨에 따라 라운드 시작 때 늘어남(판 칸 수까지). 팀장 결정")]
         [Min(0)] [SerializeField] private int emptyRefillCount = 2;
+        [Tooltip("리필 강화(RefillCount) 1레벨당 늘어나는 리필 블록 수(개, 예 1 → 2·3·4…). 리필 = min(emptyRefillCount + 레벨 × 이 값, 판 칸 수). 라운드 시작 때 읽음(10/5 T46).")]
+        [Min(0)] [SerializeField] private int refillPerLevel = CraftUpgradeRules.DefaultRefillPerLevel;
+
+        /// <summary>리필 강화 1레벨당 리필 블록 수(10/5 T46). CraftGridView가 라운드 시작 때 읽는다.</summary>
+        public int RefillPerLevel => refillPerLevel;
 
         /// <summary>Logic 설정 복사본. 판 조건 검사(Validate)는 TileSpawner 생성 때 한다.</summary>
         /// <exception cref="ArgumentOutOfRangeException">interval이 0보다 크고 MinTimerInterval보다 작음(보정하지 않음)</exception>
