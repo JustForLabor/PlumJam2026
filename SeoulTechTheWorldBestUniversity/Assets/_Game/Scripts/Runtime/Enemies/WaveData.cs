@@ -5,7 +5,8 @@ namespace Game.Enemies
 {
     /// <summary>
     /// 웨이브·난이도 곡선 값(T19). 공식은 Logic의 WaveRules, 시간 일정은 WaveSchedule이 맡고 이 SO는 값만 갖는다.
-    /// 기본값은 10/4 결정: 30초 웨이브, 기본 HP 4 → w + 3, 적 수 10에서 5웨이브마다 +5(60 상한), 10웨이브마다 보스(적 수의 절반을 보스 1마리로).
+    /// 기본값은 10/4 결정: 30초 웨이브, HP 웨이브당 ×1.25(복리), 낙하 속도 웨이브당 +3%(상한 2배), 적 수 10 고정(CountStep 0),
+    /// 10웨이브마다 일반 10마리 + 보스 1마리(보스 HP = 일반 HP × floor(10 × BossRatio) = × 5).
     /// </summary>
     [CreateAssetMenu(menuName = "Game/Enemies/Wave Data")]
     public sealed class WaveData : ScriptableObject
@@ -13,20 +14,24 @@ namespace Game.Enemies
         [Header("웨이브")]
         [Tooltip("웨이브 길이(초). 라운드 시작 = 1웨이브, 경계 시각은 다음 웨이브. 웨이브는 끝나지 않는다.")]
         [Min(0.01f)] public float WaveSeconds = 30f;
-        [Tooltip("웨이브당 일반 적 HP 복리 증가율(0.25 = 웨이브마다 ×1.25). HP(w) = round(기본 HP × (1 + 증가율)^(w−1)). 낙하 속도는 바뀌지 않는다.")]
+        [Tooltip("웨이브당 일반 적 HP 복리 증가율(0.25 = 웨이브마다 ×1.25). HP(w) = round(기본 HP × (1 + 증가율)^(w−1)).")]
         [Min(0f)] public float HpGrowthPerWave = 0.25f;
+        [Tooltip("웨이브당 낙하 속도 복리 증가율(0.03 = 웨이브마다 +3%, 0 = 속도 고정). 배율(w) = min(MaxSpeedScale, (1 + 증가율)^(w−1)), 일반 적·보스 모두 EnemyData 속도에 곱한다.")]
+        [Min(0f)] public float SpeedGrowthPerWave = 0.03f;
+        [Tooltip("낙하 속도 배율 상한(1 이상, 1 = 속도 고정).")]
+        [Min(1f)] public float MaxSpeedScale = 2f;
         [Tooltip("1웨이브 적 수.")]
         [Min(1)] public int BaseCount = 10;
         [Tooltip("적 수가 늘어나는 웨이브 간격.")]
         [Min(1)] public int CountStepWaves = 5;
-        [Tooltip("간격마다 늘어나는 적 수.")]
-        [Min(0)] public int CountStep = 5;
+        [Tooltip("간격마다 늘어나는 적 수(0 = 모든 웨이브 BaseCount로 고정, 10/4 기본).")]
+        [Min(0)] public int CountStep = 0;
         [Tooltip("웨이브당 적 수 상한(BaseCount 이상).")]
         [Min(1)] public int MaxCount = 60;
         [Header("보스")]
         [Tooltip("보스 웨이브 주기(이 수의 배수 웨이브). 0 = 보스 없음.")]
         [Min(0)] public int BossEvery = 10;
-        [Tooltip("보스 웨이브에서 보스 1마리로 바꿀 일반 적 비율. k = floor(적 수 × 비율), 보스 HP = 바뀐 k마리 HP 합.")]
+        [Tooltip("보스 HP 배율 비율. 보스 HP = 일반 적 HP × floor(적 수 × 비율)(기본 10 × 0.5 = 5배). 보스 웨이브에도 일반 적은 줄지 않고 보스 1마리가 더해진다.")]
         [Range(0.01f, 0.99f)] public float BossRatio = 0.5f;
         [Tooltip("보스 EnemyData(IsBoss). BossEvery > 0이면 필수. 속도·방어선 피해·보상은 이 값 그대로 쓴다.")]
         public EnemyData Boss;
@@ -58,7 +63,7 @@ namespace Game.Enemies
         /// <summary>수치 값으로 WaveRules를 만든다. 값이 잘못되면 에셋 이름을 붙인 ArgumentException(InnerException = WaveRules의 예외).</summary>
         public WaveRules CreateRules()
         {
-            try { return new WaveRules(WaveSeconds, HpGrowthPerWave, BaseCount, CountStepWaves, CountStep, MaxCount, BossEvery, BossRatio); }
+            try { return new WaveRules(WaveSeconds, HpGrowthPerWave, BaseCount, CountStepWaves, CountStep, MaxCount, BossEvery, BossRatio, SpeedGrowthPerWave, MaxSpeedScale); }
             catch (ArgumentException exception)
             {
                 throw new ArgumentException($"[Enemies] WaveData '{name}' 값이 잘못됐습니다. 인스펙터에서 확인하세요: {exception.Message}", exception);
