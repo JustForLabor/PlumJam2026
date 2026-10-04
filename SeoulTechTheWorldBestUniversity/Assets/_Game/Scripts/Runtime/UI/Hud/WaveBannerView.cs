@@ -1,0 +1,124 @@
+using Game.Core;
+using TMPro;
+using UnityEngine;
+
+namespace Game.UI
+{
+    /// <summary>
+    /// 화면 중앙 웨이브 배너(10/5 T44). 표시만 하고 입력을 막지 않는다(CanvasGroup·글자 모두 레이캐스트 끔).
+    ///   WaveCleared → 'WAVE N CLEAR!' 팝 + 카운트다운 숫자(쉬는 시간 올림, 3)
+    ///   WaveCountdown → 'NEXT WAVE N+1' + 숫자(2·1), 다음이 보스면 빨간 'BOSS'
+    ///   WaveStarted(라운드 첫 웨이브 제외) → 'WAVE N'(보스면 빨간 'BOSS WAVE N')을 잠깐 보이고 숨김
+    /// 시간은 scaled(일시정지·히트스톱 중 멈춤, 쉬는 시간과 같은 시계). RoundStarted·Menu·GameOver에서 숨긴다.
+    /// </summary>
+    public sealed class WaveBannerView : MonoBehaviour
+    {
+        [SerializeField] private CanvasGroup group;
+        [SerializeField] private TMP_Text title;
+        [SerializeField] private TMP_Text detail;
+        [SerializeField] private TMP_Text countdown;
+        [SerializeField] private string clearFormat = "WAVE {0} CLEAR!";
+        [SerializeField] private string nextFormat = "NEXT WAVE {0}";
+        [SerializeField] private string bossTag = "BOSS";
+        [SerializeField] private string waveFormat = "WAVE {0}";
+        [SerializeField] private string bossWaveFormat = "BOSS WAVE {0}";
+        [SerializeField] private Color normalColor = Color.white;
+        [SerializeField] private Color bossColor = new Color(1f, 0.25f, 0.2f);
+        [Tooltip("웨이브 시작 배너를 보이는 시간(초, scaled).")]
+        [SerializeField, Min(0.1f)] private float startBannerSeconds = 1.2f;
+        [Tooltip("팝 연출: 이 배율에서 1로 줄어든다.")]
+        [SerializeField, Min(1f)] private float popScale = 1.25f;
+        [SerializeField, Min(0.01f)] private float popSeconds = 0.2f;
+
+        private RectTransform rect;
+        private float hideIn;   // > 0이면 이 시간 뒤 숨김(웨이브 시작 배너). 0 = 계속 보임(쉬는 시간) 또는 숨김 상태
+        private float popLeft;
+        private int roundStartFrame = -1;
+
+        private void Awake()
+        {
+            if (!UiBindings.Required(this, group, title, detail, countdown)) return;
+            rect = (RectTransform)transform;
+            group.interactable = false; group.blocksRaycasts = false;
+            title.raycastTarget = detail.raycastTarget = countdown.raycastTarget = false;
+            Hide();
+        }
+
+        private void OnEnable()
+        {
+            if (!enabled) return;
+            EventManager.WaveCleared += OnWaveCleared;
+            EventManager.WaveCountdown += OnWaveCountdown;
+            EventManager.WaveStarted += OnWaveStarted;
+            EventManager.RoundStarted += OnRoundStarted;
+            EventManager.StateChanged += OnStateChanged;
+        }
+
+        private void OnDisable()
+        {
+            EventManager.WaveCleared -= OnWaveCleared;
+            EventManager.WaveCountdown -= OnWaveCountdown;
+            EventManager.WaveStarted -= OnWaveStarted;
+            EventManager.RoundStarted -= OnRoundStarted;
+            EventManager.StateChanged -= OnStateChanged;
+            if (group != null) Hide();
+        }
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+            if (popLeft > 0f)
+            {
+                popLeft = Mathf.Max(0f, popLeft - dt);
+                rect.localScale = Vector3.one * Mathf.Lerp(1f, popScale, popLeft / popSeconds);
+            }
+            if (hideIn > 0f)
+            {
+                hideIn -= dt;
+                if (hideIn <= 0f) Hide();
+            }
+        }
+
+        private void OnWaveCleared(int clearedWave, bool nextIsBoss, float intermissionSeconds)
+        {
+            int seconds = Mathf.CeilToInt(intermissionSeconds);
+            Show(string.Format(clearFormat, clearedWave), normalColor, "", seconds >= 1 ? seconds.ToString() : "", 0f);
+        }
+
+        private void OnWaveCountdown(int nextWave, bool nextIsBoss, int secondsLeft)
+        {
+            Show(string.Format(nextFormat, nextWave), normalColor, nextIsBoss ? bossTag : "", secondsLeft.ToString(), 0f);
+        }
+
+        private void OnWaveStarted(int wave, bool isBoss)
+        {
+            // 라운드 첫 웨이브는 배너 없이 바로 시작(RoundStarted와 같은 프레임). 순서가 어느 쪽이든 숨김으로 끝난다.
+            if (Time.frameCount == roundStartFrame) { Hide(); return; }
+            Show(string.Format(isBoss ? bossWaveFormat : waveFormat, wave), isBoss ? bossColor : normalColor, "", "", startBannerSeconds);
+        }
+
+        private void OnRoundStarted() { roundStartFrame = Time.frameCount; Hide(); }
+
+        private void OnStateChanged(GameState from, GameState to)
+        {
+            if (to == GameState.Menu || to == GameState.GameOver) Hide();
+        }
+
+        private void Show(string titleText, Color titleColor, string detailText, string countText, float seconds)
+        {
+            title.SetText(titleText); title.color = titleColor;
+            detail.SetText(detailText); detail.color = bossColor;
+            countdown.SetText(countText);
+            group.alpha = 1f;
+            hideIn = seconds;
+            popLeft = popSeconds; rect.localScale = Vector3.one * popScale;
+        }
+
+        private void Hide()
+        {
+            group.alpha = 0f; hideIn = 0f; popLeft = 0f;
+            if (rect != null) rect.localScale = Vector3.one;
+        }
+    }
+}
