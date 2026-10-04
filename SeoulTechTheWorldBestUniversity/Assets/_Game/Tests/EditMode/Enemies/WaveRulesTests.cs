@@ -15,14 +15,25 @@ namespace Game.Enemies.Tests
             Assert.That(rules.CountAt(wave), Is.EqualTo(count));
         }
 
-        [TestCase(10, 15, 7, 8)] [TestCase(20, 25, 12, 13)] [TestCase(30, 35, 17, 18)] [TestCase(60, 60, 30, 30)]
-        public void BossWave_ReplacesFloorOfCountTimesRatio(int wave, int count, int replaced, int normals)
+        // 10/4: 보스 웨이브도 일반 적은 Count(w) 그대로이고 보스 1마리를 더한다. 보스 HP 배율 = floor(Count(w) × BossRatio).
+        [TestCase(10, 15, 7, 15)] [TestCase(20, 25, 12, 25)] [TestCase(30, 35, 17, 35)] [TestCase(60, 60, 30, 60)]
+        public void BossWave_KeepsNormals_HpMultiplierIsFloorOfCountTimesRatio(int wave, int count, int replaced, int normals)
         {
             var rules = Rules();
             Assert.That(rules.IsBossWave(wave), Is.True);
             Assert.That(rules.CountAt(wave), Is.EqualTo(count));
-            Assert.That(rules.BossReplacedCount(wave), Is.EqualTo(replaced));
+            Assert.That(rules.BossHpMultiplier(wave), Is.EqualTo(replaced));
             Assert.That(rules.NormalCountAt(wave), Is.EqualTo(normals));
+        }
+
+        // 10/4 기본(WaveDefault): CountStep 0이면 모든 웨이브 10마리, 보스 웨이브는 일반 10 + 보스 1(보스 HP 배율 5).
+        [TestCase(1)] [TestCase(10)] [TestCase(20)] [TestCase(51)] [TestCase(1000)] [TestCase(int.MaxValue)]
+        public void FixedCount_StepZero_AlwaysBaseCount(int wave)
+        {
+            var rules = Rules(step: 0);
+            Assert.That(rules.CountAt(wave), Is.EqualTo(10));
+            Assert.That(rules.NormalCountAt(wave), Is.EqualTo(10));
+            Assert.That(rules.BossHpMultiplier(wave), Is.EqualTo(rules.IsBossWave(wave) ? 5 : 0));
         }
 
         [TestCase(1)] [TestCase(9)] [TestCase(11)] [TestCase(19)] [TestCase(21)]
@@ -30,7 +41,7 @@ namespace Game.Enemies.Tests
         {
             var rules = Rules();
             Assert.That(rules.IsBossWave(wave), Is.False);
-            Assert.That(rules.BossReplacedCount(wave), Is.EqualTo(0));
+            Assert.That(rules.BossHpMultiplier(wave), Is.EqualTo(0));
             Assert.That(rules.NormalCountAt(wave), Is.EqualTo(rules.CountAt(wave)));
         }
 
@@ -40,10 +51,10 @@ namespace Game.Enemies.Tests
             for (int wave = 1; wave <= 100; wave++) Assert.That(rules.IsBossWave(wave), Is.False);
         }
 
-        // 인스펙터 값 그대로 곱한다: 0.7f(= 0.69999999)·0.9f도 10마리 중 7·9마리.
+        // 인스펙터 값 그대로 곱한다: 0.7f(= 0.69999999)·0.9f도 10마리 기준 배율 7·9.
         [TestCase(0.5f, 5)] [TestCase(0.3f, 3)] [TestCase(0.7f, 7)] [TestCase(0.9f, 9)] [TestCase(0.15f, 1)] [TestCase(0.99f, 9)]
-        public void BossReplaced_UsesInspectorValue(float ratio, int replaced)
-            => Assert.That(Rules(step: 0, bossEvery: 1, bossRatio: ratio).BossReplacedCount(1), Is.EqualTo(replaced));
+        public void BossHpMultiplier_UsesInspectorValue(float ratio, int replaced)
+            => Assert.That(Rules(step: 0, bossEvery: 1, bossRatio: ratio).BossHpMultiplier(1), Is.EqualTo(replaced));
 
         [TestCase(0d, 1)] [TestCase(29.999d, 1)] [TestCase(30d, 2)] [TestCase(59.999d, 2)] [TestCase(60d, 3)] [TestCase(299.5d, 10)] [TestCase(300d, 11)]
         public void WaveAt_BoundaryBelongsToNextWave(double seconds, int wave) => Assert.That(Rules().WaveAt(seconds), Is.EqualTo(wave));
@@ -82,10 +93,10 @@ namespace Game.Enemies.Tests
             => Assert.That(Rules(growth: 0.25f).HpAt(1, wave), Is.EqualTo(hp));
 
         [TestCase(10, 49)] [TestCase(20, 828)]
-        public void Growth125_BossHp_IsNormalHpTimesReplaced(int wave, int bossHp)
+        public void Growth125_BossHp_IsNormalHpTimesMultiplier(int wave, int bossHp)
         {
             var rules = Rules(growth: 0.25f);
-            Assert.That(rules.HpAt(1, wave) * rules.BossReplacedCount(wave), Is.EqualTo(bossHp));
+            Assert.That(rules.HpAt(1, wave) * rules.BossHpMultiplier(wave), Is.EqualTo(bossHp));
         }
 
         [Test] public void Compound_IsMonotonicAndExactAtSmallWaves()
@@ -103,6 +114,48 @@ namespace Game.Enemies.Tests
             Assert.That(rules.HpAt(1000, 4), Is.EqualTo(1331));
             Assert.That(rules.HpAt(1000, 5), Is.EqualTo(1464));
         }
+
+        // 10/4 낙하 속도: 웨이브당 +3% 복리, 상한 2배(WaveDefault). 1.03^23 ≈ 1.974(W24), 1.03^24 ≈ 2.033 → W25부터 2.
+        [TestCase(1, 1f)] [TestCase(2, 1.03f)] [TestCase(5, 1.12550881f)] [TestCase(10, 1.30477318f)] [TestCase(20, 1.75350586f)]
+        [TestCase(24, 1.97358651f)] [TestCase(25, 2f)] [TestCase(30, 2f)] [TestCase(500, 2f)] [TestCase(int.MaxValue, 2f)]
+        public void SpeedScale_CompoundsAndCapsAtMax(int wave, float expected)
+            => Assert.That(SpeedRules(0.03f, 2f).SpeedScaleAt(wave), Is.EqualTo(expected).Within(1e-5f));
+
+        [Test] public void SpeedScale_DefaultArguments_StayOne()
+        {
+            var rules = Rules();
+            foreach (int wave in new[] { 1, 10, 100, int.MaxValue }) Assert.That(rules.SpeedScaleAt(wave), Is.EqualTo(1f), $"wave {wave}");
+        }
+
+        [Test] public void SpeedScale_ZeroGrowthOrMaxOne_StaysOne()
+        {
+            Assert.That(SpeedRules(0f, 2f).SpeedScaleAt(50), Is.EqualTo(1f));
+            Assert.That(SpeedRules(0.5f, 1f).SpeedScaleAt(50), Is.EqualTo(1f));
+        }
+
+        [Test] public void SpeedScale_IsMonotonicWithinRange()
+        {
+            var rules = SpeedRules(0.03f, 2f);
+            float previous = 0f;
+            for (int w = 1; w <= 200; w++)
+            {
+                float scale = rules.SpeedScaleAt(w);
+                Assert.That(scale, Is.InRange(1f, 2f), $"wave {w}");
+                Assert.That(scale, Is.GreaterThanOrEqualTo(previous), $"wave {w}");
+                previous = scale;
+            }
+        }
+
+        [TestCase(-0.01f)] [TestCase(float.NaN)] [TestCase(float.PositiveInfinity)] [TestCase(float.NegativeInfinity)]
+        public void SpeedGrowth_Invalid_Throws(float growth)
+            => Assert.Throws<ArgumentOutOfRangeException>(() => SpeedRules(growth, 2f));
+
+        [TestCase(0.99f)] [TestCase(0f)] [TestCase(-1f)] [TestCase(float.NaN)] [TestCase(float.PositiveInfinity)]
+        public void MaxSpeedScale_Invalid_Throws(float max)
+            => Assert.Throws<ArgumentOutOfRangeException>(() => SpeedRules(0.03f, max));
+
+        [Test] public void SpeedScale_WaveBelowOne_Throws()
+            => Assert.Throws<ArgumentOutOfRangeException>(() => SpeedRules(0.03f, 2f).SpeedScaleAt(0));
 
         [Test] public void HugeValues_Saturate()
         {
@@ -177,7 +230,7 @@ namespace Game.Enemies.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => rules.HpAt(0, 1));
             Assert.Throws<ArgumentOutOfRangeException>(() => rules.CountAt(0));
             Assert.Throws<ArgumentOutOfRangeException>(() => rules.IsBossWave(0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => rules.BossReplacedCount(-1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => rules.BossHpMultiplier(-1));
             Assert.Throws<ArgumentOutOfRangeException>(() => rules.WaveStartSeconds(0));
             Assert.Throws<ArgumentOutOfRangeException>(() => rules.WaveAt(-0.001d));
             Assert.Throws<ArgumentOutOfRangeException>(() => rules.WaveAt(double.NaN));
@@ -187,6 +240,9 @@ namespace Game.Enemies.Tests
         }
 
         private static double Below(double value) => BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(value) - 1);
+
+        private static WaveRules SpeedRules(float growth, float max)
+            => new WaveRules(30f, 0.1f, 10, 5, 5, 60, 10, 0.5f, growth, max);
 
         internal static WaveRules Rules(float waveSeconds = 30f, float growth = 0.1f, int baseCount = 10, int stepWaves = 5,
             int step = 5, int maxCount = 60, int bossEvery = 10, float bossRatio = 0.5f)
