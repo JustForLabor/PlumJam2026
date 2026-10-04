@@ -75,6 +75,19 @@ namespace Game.Enemies.Tests
             if (wave >= 500 || baseHp == int.MaxValue) Assert.That(hp, Is.EqualTo(int.MaxValue));
         }
 
+        // 10/4 사용자 결정 ×1.25(WaveDefault 0.25), 일반 적 기본 HP 1: 일반 HP와 보스 HP(= 일반 HP × k, k = floor(마릿수 × 0.5)).
+        [TestCase(1, 1)] [TestCase(5, 2)] [TestCase(8, 5)] [TestCase(10, 7)] [TestCase(15, 23)] [TestCase(20, 69)] [TestCase(30, 646)]
+        [TestCase(96, 1608611747)] [TestCase(97, 2010764683)] [TestCase(98, int.MaxValue)] [TestCase(500, int.MaxValue)] [TestCase(int.MaxValue, int.MaxValue)]
+        public void Growth125_BaseHp1_ReferenceValuesAndSaturation(int wave, int hp)
+            => Assert.That(Rules(growth: 0.25f).HpAt(1, wave), Is.EqualTo(hp));
+
+        [TestCase(10, 49)] [TestCase(20, 828)]
+        public void Growth125_BossHp_IsNormalHpTimesReplaced(int wave, int bossHp)
+        {
+            var rules = Rules(growth: 0.25f);
+            Assert.That(rules.HpAt(1, wave) * rules.BossReplacedCount(wave), Is.EqualTo(bossHp));
+        }
+
         [Test] public void Compound_IsMonotonicAndExactAtSmallWaves()
         {
             var rules = Rules();
