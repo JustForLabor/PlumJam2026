@@ -56,7 +56,7 @@ namespace Game.Enemies
         public HitResult ReceiveHit(int power)
         {
             if (!IsAlive) return default;
-            var result = HitRule.Resolve(power, Hp);
+            var result = HitRule.Resolve(power, Hp, Data.WeakHitRatio); // 약한 탄 피해 비율은 EnemyData 값(기본 0.5 = 반감, 10/5 T46)
             Hp -= result.Damage; UpdateLabel();
             bool killed = Hp == 0;
             if (killed) IsAlive = false; // Seal the exit before any reentrant hook or event.

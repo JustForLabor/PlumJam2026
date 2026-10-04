@@ -6,7 +6,10 @@ namespace Game.Enemies
     [CreateAssetMenu(menuName = "Game/Enemies/Player Health Data")]
     public sealed class PlayerHealthData : ScriptableObject
     {
+        [Header("플레이어 HP (하트)")]
+        [Tooltip("강화 0레벨의 최대 HP(하트 수, 예 5). 라운드 시작 때 읽음(HP가 가득 찬 상태로 시작).")]
         [Min(1)] public int BaseMax = 5;
+        [Tooltip("최대 HP 강화(MaxHp) 1레벨당 늘어나는 하트 수(예 1). 최대 HP = BaseMax + 레벨 × 이 값(상한 = max(BaseMax, 99)). 라운드 시작 때 읽음.")]
         [Min(0)] public int MaxPerUpgradeLevel = 1;
 
         /// <summary>

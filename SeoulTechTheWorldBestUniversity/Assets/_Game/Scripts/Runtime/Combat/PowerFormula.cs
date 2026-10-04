@@ -110,8 +110,7 @@ namespace Game.Combat
                 throw new InvalidOperationException(
                     $"[Combat] IUpgradeQuery.GetLevel(BaseDamage)가 {level}입니다. 강화 레벨은 0 이상이어야 합니다(구매하지 않았으면 0). " +
                     "PowerFormula의 upgrades에 연결한 구현(MetaService)을 확인하세요.");
-            long value = config.BaseDamage + (long)level * config.BaseDamagePerUpgradeLevel;
-            return (int)Math.Min(value, int.MaxValue);
+            return config.BaseDamageAt(level);
         }
     }
 }

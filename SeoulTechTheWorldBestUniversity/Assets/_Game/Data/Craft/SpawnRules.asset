@@ -24,3 +24,4 @@ MonoBehaviour:
   startCount: 2
   whenFull: 0
   emptyRefillCount: 2
+  refillPerLevel: 1
