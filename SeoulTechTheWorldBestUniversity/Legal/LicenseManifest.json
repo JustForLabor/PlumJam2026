@@ -1,5 +1,5 @@
 {
-    "VerifiedDate":  "2026-10-03",
+    "VerifiedDate":  "2026-10-04",
     "LicenseFiles":  [
                          {
                              "SourcePath":  "Assets/_Game/Art/T05/Fonts/Pretendard-OFL.txt",
@@ -107,13 +107,13 @@
                              "Sha256":  "F3F681FCA1749B3A37FA9FDE7A96E068AF0F8035C05B090952542D5F38846699"
                          },
                          {
-                             "SourcePath":  "Library/PackageCache/com.unity.burst@7a907cf5a459/LICENSE.md",
-                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.burst@7a907cf5a459-LICENSE.md",
+                             "SourcePath":  "Library/PackageCache/com.unity.burst@59eb6f11d242/LICENSE.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.burst@59eb6f11d242-LICENSE.md",
                              "Sha256":  "9BD567D6DE754AB7396A8E3022758C617B78D7115BF1585BDB29AE0DE464D059"
                          },
                          {
-                             "SourcePath":  "Library/PackageCache/com.unity.burst@7a907cf5a459/Third Party Notices.md",
-                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.burst@7a907cf5a459-Third-Party-Notices.md",
+                             "SourcePath":  "Library/PackageCache/com.unity.burst@59eb6f11d242/Third Party Notices.md",
+                             "LicensePath":  "Assets/StreamingAssets/Legal/com.unity.burst@59eb6f11d242-Third-Party-Notices.md",
                              "Sha256":  "01B366462DA89D104FC7DB01309B69DE07CEE05400EC429E2EA9E4C23FA5F085"
                          },
                          {
@@ -282,5 +282,5 @@
                              "Sha256":  "EF3BCAC0CD91C81CD4F17F3830D6991624B778C6C3FA3E41BD3FFC646D945763"
                          }
                      ],
-    "NoticeSha256":  "190F8566C855643A8E6665C5D0A398F24E9230E4070CAE5C143EE2750D9A45A2"
+    "NoticeSha256":  "1F54FE2CCE82CDB1E11936F97C56C55984B6CC395AE977C4F81093ABAE2F8504"
 }
