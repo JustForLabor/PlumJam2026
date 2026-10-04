@@ -13,8 +13,8 @@ namespace Game.Craft
         [Serializable]
         private struct LevelWeight
         {
-            [Tooltip("생성 레벨(1 이상)")] public int level;
-            [Tooltip("가중치(0 이상, 0이면 생성 안 함)")] public int weight;
+            [Tooltip("생성 레벨(1 이상, 예 1 = 가장 낮은 블록)")] public int level;
+            [Tooltip("가중치(0 이상, 0이면 생성 안 함). 확률 = 이 값 ÷ 전체 합(예 90·10 → 90%·10%)")] public int weight;
 
             public LevelWeight(int level, int weight)
             {
@@ -23,25 +23,26 @@ namespace Game.Craft
             }
         }
 
-        [Header("생성 조건")]
-        [Tooltip("유효 이동 1회당 생성 수")]
+        [Header("생성 조건 (이 에셋 값은 전부 시작 때 1회 읽음 · 플레이 중 변경은 다음 실행부터)")]
+        [Tooltip("유효 이동(스와이프로 블록이 움직임) 1회당 생성 수(개, 예 1). 0 = 이동으로는 생성 안 함")]
         [Min(0)] [SerializeField] private int perMove = 1;
-        [Tooltip("타이머 생성 주기(초). 0 = 끔. 켤 때는 0.05초 이상(아니면 CraftGridView가 예외 로그 후 꺼짐)")]
+        [Tooltip("타이머 생성 주기(초, 예 3). 0 = 끔. 켤 때는 0.05초 이상(아니면 CraftGridView가 예외 로그 후 꺼짐)")]
         [Min(0f)] [SerializeField] private float interval;
-        [Tooltip("타이머 주기마다 생성 수")]
+        [Tooltip("타이머 주기마다 생성 수(개, 예 1). interval이 0이면 쓰지 않음")]
         [Min(0)] [SerializeField] private int perTimer = 1;
-        [Tooltip("적 처치 1회당 생성 수")]
+        [Tooltip("적 처치 1회당 생성 수(개, 예 0 = 끔)")]
         [Min(0)] [SerializeField] private int perKill;
 
         [Header("생성 레벨 (가중치)")]
+        [Tooltip("새 블록 레벨을 가중치로 고르는 표. 비어 있으면 안 됨. 블록을 만들 때마다 이 표로 뽑음")]
         [SerializeField] private LevelWeight[] levels = { new LevelWeight(1, 90), new LevelWeight(2, 10) };
 
         [Header("시작 · 가득 참 · 리필")]
-        [Tooltip("라운드 시작 때 생성 수")]
+        [Tooltip("라운드 시작 때 판에 깔리는 블록 수(개, 예 2)")]
         [Min(0)] [SerializeField] private int startCount = 2;
         [Tooltip("가득 찼을 때 처리. PauseSpawn = 남은 생성 버림(게임오버 아님)")]
         [SerializeField] private WhenFullPolicy whenFull = WhenFullPolicy.PauseSpawn;
-        [Tooltip("발사로 그리드가 완전히 비면 즉시 생성할 수(0 = 끔). 팀장 결정")]
+        [Tooltip("발사로 그리드가 완전히 비면 즉시 생성할 수(개, 예 2, 0 = 끔). 리필 강화(RefillCount) 레벨에 따라 라운드 시작 때 늘어남(판 칸 수까지). 팀장 결정")]
         [Min(0)] [SerializeField] private int emptyRefillCount = 2;
 
         /// <summary>Logic 설정 복사본. 판 조건 검사(Validate)는 TileSpawner 생성 때 한다.</summary>

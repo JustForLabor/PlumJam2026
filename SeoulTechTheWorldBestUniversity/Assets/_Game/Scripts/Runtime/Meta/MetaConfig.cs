@@ -8,13 +8,19 @@ namespace Game.Meta
     [Serializable]
     public sealed class UpgradeDefinition
     {
+        [Tooltip("어떤 강화인지(코드가 이 id로 레벨을 읽음). 목록 안에서 겹치면 안 됨")]
         [SerializeField] private UpgradeId id;
+        [Tooltip("비용 목록에 적힌 레벨 수(예 5). costs 길이와 같아야 함. 0 = 팔지 않음(상점에 줄이 안 생김). 시작(Awake) 때 읽음")]
         [SerializeField, Min(0)] private int maxLevel;
         [Tooltip("켜면 레벨 상한 없음. 비용 목록을 다 쓴 뒤 비용 = 마지막 비용 × MetaConfig.overflowCostGrowth^(초과 레벨), int 상한에서 멈춤. 팔지 않는 행(최대 0)은 끈다")]
         [SerializeField] private bool unlimited;
+        [Tooltip("레벨별 구매 비용(재화, 각 0 이상). costs[0] = 0→1레벨, costs[1] = 1→2레벨 … 예 {15, 30, 50}. 시작(Awake) 때 복사해 씀")]
         [SerializeField] private int[] costs = Array.Empty<int>();
+        [Tooltip("상점 줄에 보이는 이름(예 \"기본 데미지\"). 비우면 id 이름. 상점 화면을 만들 때(Awake) 읽음")]
         [SerializeField] private string displayName;
+        [Tooltip("설명 문구. 현재 상점 UI는 표시하지 않음(기획 메모용)")]
         [SerializeField, TextArea] private string description;
+        [Tooltip("아이콘. 현재 상점 UI는 표시하지 않음")]
         [SerializeField] private Sprite icon;
         public UpgradeId Id => id;
         public int MaxLevel => maxLevel;
@@ -29,8 +35,10 @@ namespace Game.Meta
     [CreateAssetMenu(menuName = "Game/Meta/MetaConfig")]
     public sealed class MetaConfig : ScriptableObject
     {
+        [Header("상점 강화 목록")]
+        [Tooltip("상점에 파는 강화(한 id당 한 줄). 순서 = 상점 줄 순서. MetaService·상점 화면 시작(Awake) 때 읽음 — 플레이 중 변경은 다음 실행부터")]
         [SerializeField] private UpgradeDefinition[] upgrades = Array.Empty<UpgradeDefinition>();
-        [Tooltip("무제한 행의 목록 뒤 비용 증가율(1 이상). 비용 = 마지막 비용 × 이 값^(초과 레벨)")]
+        [Tooltip("무제한 행의 목록 뒤 비용 증가율(배, 1 이상, 예 1.5). 비용 = 마지막 비용 × 이 값^(초과 레벨). 시작(Awake) 때 읽음")]
         [SerializeField, Min(1f)] private float overflowCostGrowth = UpgradeRule.DefaultOverflowCostGrowth;
         public float OverflowCostGrowth => overflowCostGrowth;
         public IReadOnlyList<UpgradeDefinition> Upgrades => upgrades == null ? null : Array.AsReadOnly(upgrades);
