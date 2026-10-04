@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # T38 RC·T39 최종 APK 빌드(Git Bash). 빌드·배포 규칙(10/4 확정):
-#   APK 이름 MergeBlaster_v<버전>_<MMdd-HHmm>.apk, 버전 0.9(RC)·1.0(최종), versionCode = 버전 × 10, 일반 빌드(Development 끔),
+#   APK 이름 MergeBlaster_v<버전>_<MMdd-HHmm>.apk, 버전 0.9(RC)·1.0(최종)·1.1 이후(수정판), versionCode = 버전 × 10, 일반 빌드(Development 끔),
 #   main에 태그 v<버전>, APK는 GitHub Release에 첨부.
 # 빌드 자체는 T18의 Game.EditorTools.AndroidBuild.BuildRelease(Assets/_Game/Editor/AndroidBuild.cs)를 그대로 부른다.
 #
 # 사용:
-#   tools/release-apk.sh build <0.9|1.0> [--project <Unity 프로젝트 폴더>] [--out <APK 폴더>] [--dry-run]
+#   tools/release-apk.sh build <0.9|1.0|1.1…> [--project <Unity 프로젝트 폴더>] [--out <APK 폴더>] [--dry-run]
 #       버전 반영(ProjectSettings bundleVersion·AndroidBundleVersionCode) → batchmode 일반 빌드 → Unity 부산물 되돌림 → 다음 할 일 출력.
 #       --dry-run: 검사·계산·명령줄만 출력하고 파일을 바꾸거나 Unity를 띄우지 않는다.
-#   tools/release-apk.sh publish <0.9|1.0> <APK 경로> [--dry-run]
+#   tools/release-apk.sh publish <0.9|1.0|1.1…> <APK 경로> [--dry-run]
 #       태그 v<버전>(현재 HEAD) 생성·push + GitHub Release 생성·APK 첨부. 사용자 확인 뒤에만 실행한다.
 #
 # 프로젝트 폴더는 짧은 경로의 별도 worktree(예: C:/GitHub/PJ-T18/SeoulTechTheWorldBestUniversity)를 쓴다.
@@ -42,7 +42,7 @@ run() { if [[ $DRY_RUN == 1 ]]; then echo "  (dry-run) $*"; else "$@"; fi; }
 
 usage() { sed -n '7,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
-# 0.9 → 9, 1.0 → 10. 소수 한 자리만 허용(규칙상 버전은 0.1·0.9·1.0).
+# 0.9 → 9, 1.0 → 10, 1.1 → 11. 소수 한 자리만 허용(규칙상 버전은 0.1·0.9·1.0·1.1…).
 version_code() {
   [[ $1 =~ ^([0-9]+)\.([0-9])$ ]] || die "버전은 '0.9'·'1.0'처럼 소수 한 자리여야 합니다: '$1'"
   local code=$(( 10#${BASH_REMATCH[1]} * 10 + 10#${BASH_REMATCH[2]} ))
@@ -170,7 +170,7 @@ cmd_publish() {
   git -C "$top" fetch -q origin main
   git -C "$top" merge-base --is-ancestor HEAD origin/main || die "HEAD $head가 origin/main에 들어 있지 않습니다. main에 병합된 커밋에 태그를 겁니다."
   local title notes
-  if [[ $ver == 1.0 ]]; then title="머지 블래스터 v$ver"; else title="머지 블래스터 v$ver (RC)"; fi
+  if [[ $ver != 0.* ]]; then title="머지 블래스터 v$ver"; else title="머지 블래스터 v$ver (RC)"; fi
   notes="빌드 커밋 $head · $(basename "$apk") · 일반 빌드(Development 끔), debug 서명(사이드로드 설치용)"
   say "태그 $tag → $head, Release '$title'에 $(basename "$apk") 첨부"
   run git -C "$top" tag -a "$tag" -m "$title" HEAD
