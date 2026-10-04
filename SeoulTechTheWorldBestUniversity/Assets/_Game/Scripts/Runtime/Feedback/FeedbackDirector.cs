@@ -116,6 +116,8 @@ namespace Game.Feedback
             EventManager.EnemyKilled += OnEnemyKilled;
             EventManager.EnemyReachedLine += OnEnemyReachedLine;
             EventManager.WaveStarted += OnWaveStarted;
+            EventManager.WaveCleared += OnWaveCleared;
+            EventManager.WaveCountdown += OnWaveCountdown;
             EventManager.RoundStarted += OnRoundStarted;
             EventManager.StateChanged += OnStateChanged;
         }
@@ -131,6 +133,8 @@ namespace Game.Feedback
             EventManager.EnemyKilled -= OnEnemyKilled;
             EventManager.EnemyReachedLine -= OnEnemyReachedLine;
             EventManager.WaveStarted -= OnWaveStarted;
+            EventManager.WaveCleared -= OnWaveCleared;
+            EventManager.WaveCountdown -= OnWaveCountdown;
             EventManager.RoundStarted -= OnRoundStarted;
             EventManager.StateChanged -= OnStateChanged;
             // 꺼진 동안 LateUpdate가 돌지 않으므로, 다시 켰을 때 밀린 머지음이 한꺼번에 나지 않게 버린다.
@@ -235,6 +239,11 @@ namespace Game.Feedback
             else if (wave >= 2)
                 Play(SfxId.WaveStart);
         }
+
+        // 웨이브 소탕(10/5 T44): 클리어음. 이어지는 카운트다운(남은 초가 정수를 지날 때마다)은 틱음. 다음 웨이브 시작음·보스 경고는 OnWaveStarted 그대로.
+        private void OnWaveCleared(int clearedWave, bool nextIsBoss, float intermissionSeconds) => Play(SfxId.WaveClear);
+
+        private void OnWaveCountdown(int nextWave, bool nextIsBoss, int secondsLeft) => Play(SfxId.WaveCountdown);
 
         // 지난 판의 흔들림·숫자가 새 판으로 넘어오지 않게 셰이크·그리드 흔들림은 원위치로, 데미지 숫자는 풀로.
         private void OnRoundStarted()
