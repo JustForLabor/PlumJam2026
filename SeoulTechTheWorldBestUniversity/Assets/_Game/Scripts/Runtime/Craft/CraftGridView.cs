@@ -394,7 +394,7 @@ namespace Game.Craft
             try
             {
                 BoardRules board = CraftUpgradeRules.BoardAt(_baseBoard, gridLevel);
-                int refill = CraftUpgradeRules.RefillAt(_baseSpawn.EmptyRefillCount, refillLevel);
+                int refill = CraftUpgradeRules.RefillOnBoard(_baseSpawn.EmptyRefillCount, refillLevel, board);   // 판 칸 수에서 멈춤(상점 무제한)
                 if (board.Width == _grid.Width && board.Height == _grid.Height && refill == _refillCount)
                     return true;
 
