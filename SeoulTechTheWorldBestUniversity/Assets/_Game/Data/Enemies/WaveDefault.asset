@@ -15,7 +15,7 @@ MonoBehaviour:
   WaveSeconds: 30
   IntermissionSeconds: 3
   FastSpawnSeconds: 10
-  HpGrowthPerWave: 0.25
+  HpGrowthPerWave: 0.12
   SpeedGrowthPerWave: 0.03
   MaxSpeedScale: 2
   BaseCount: 10
