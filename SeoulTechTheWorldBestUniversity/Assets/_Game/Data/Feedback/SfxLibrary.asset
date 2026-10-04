@@ -111,3 +111,17 @@ MonoBehaviour:
     pitchJitter: 0.05
     maxVoices: 1
     minInterval: 0.5
+  - id: 15
+    clips:
+    - {fileID: 8300000, guid: 4840c4f4cea24ae8b2a9cdc2d1bc6c88, type: 3}
+    volume: 0.55
+    pitchJitter: 0
+    maxVoices: 1
+    minInterval: 0.5
+  - id: 16
+    clips:
+    - {fileID: 8300000, guid: 03fcbeade7ed55d4a84abd5f67dc7096, type: 3}
+    volume: 0.8
+    pitchJitter: 0
+    maxVoices: 1
+    minInterval: 0.3
