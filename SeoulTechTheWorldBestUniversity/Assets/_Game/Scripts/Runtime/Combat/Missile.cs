@@ -16,6 +16,9 @@ namespace Game.Combat
     ///   ② 목표가 없으면 WaitingPosition으로 복귀 비행. 도착하면 host.Requeue(Power)(대기 자리가 차 있으면 소멸) 후 종료.
     ///   ③ 목표가 있으면 Homing 규칙으로 선회·전진(2D, z 무시). 속도 = MissileSpeedRatioPerSec × 전장 높이(매 프레임 읽음).
     ///      전장 높이가 0 이하·NaN·무한대면 숨기지 않고 InvalidOperationException(Layout 쪽 오류).
+    ///      선회값은 HomingTurn(10/5 T43): MissileTurnDegPerSec + MissileTurnAccelDegPerSec2 × 쫓은 시간, 쫓은 시간 ≥ MissileDirectSteerAfterSec이면
+    ///      목표 방향으로 곧장 꺾는다(선회 반경이 도착 거리보다 커서 옆의 대상 주위를 맴도는 것을 막음). 복귀(②)도 같은 규칙.
+    ///      쫓은 시간(ChaseTimer)은 쫓는 대상이 실제로 바뀔 때만 0(출격·이월·목표 사망 뒤 다른 적·적 ↔ 대기 위치). 복귀 중 null → null은 이어 잰다.
     ///   ④ 도착하면 ReceiveHit(Power) → MissileHit 규칙: 이월이면 Power = Overflow로 바로 다음 목표(없으면 소멸, 복귀하지 않음),
     ///      그 밖은 소멸. ①에서 살아 있는 목표만 남기고 그 사이 다른 코드가 끼지 않으므로 ReceiveHit은 살아 있는 목표에만 불린다.
     ///      그래도 Damage가 1 미만이면 ITarget 구현의 계약 위반이라 InvalidOperationException.
@@ -31,6 +34,7 @@ namespace Game.Combat
         private ITarget target;
         private int targetSpawnId;  // target을 잡을 때의 ITarget.SpawnId
         private float headingDeg;  // 0 = 위(+Y), 양수 = 반시계
+        private readonly ChaseTimer chase = new ChaseTimer();  // 지금 대상(적 또는 대기 위치)을 쫓은 시간(10/5 T43)
 
         /// <summary>지금 위력. 이월하면 Overflow로 바뀐다. 출격 전·반환 뒤 0.</summary>
         public int Power { get; private set; }
@@ -50,6 +54,7 @@ namespace Game.Combat
             headingDeg = 0f;
             transform.SetPositionAndRotation(from, Quaternion.identity);
             if (trail != null) trail.Clear();
+            chase.Reset();
             Retarget();
         }
 
@@ -83,9 +88,13 @@ namespace Game.Combat
             Vector3 goal = target != null ? target.Position : host.WaitingPosition;
             // 비율은 CombatConfig.OnValidate가 0보다 크게 보장한다.
             float speed = config.MissileSpeedRatioPerSec * ReadBattlefieldHeight();
+            // 같은 대상을 오래 쫓을수록 선회력을 올리고, 일정 시간이 지나면 곧장 꺾는다(10/5 T43). 값은 CombatConfig.OnValidate가 0 이상으로 보장한다.
+            float turn = HomingTurn.TurnDegPerSec(config.MissileTurnDegPerSec, config.MissileTurnAccelDegPerSec2,
+                                                  config.MissileDirectSteerAfterSec, chase.Elapsed, dt);
             HomingStep step = Homing.Step(position.x, position.y, headingDeg, goal.x, goal.y,
-                                          speed, config.MissileTurnDegPerSec, config.ArriveDistance, dt);
+                                          speed, turn, config.ArriveDistance, dt);
             headingDeg = step.HeadingDeg;
+            chase.Tick(dt);
             transform.SetPositionAndRotation(new Vector3(step.X, step.Y, position.z), Quaternion.Euler(0f, 0f, headingDeg));
             if (!step.Arrived) return true;
 
@@ -125,6 +134,7 @@ namespace Game.Combat
         }
 
         // 선두 적을 목표로 잡고 그 생애 번호를 기억한다. 목표를 얻었으면 true.
+        // 쫓는 대상이 바뀌었을 때만 쫓은 시간을 0으로 돌린다(복귀 중 null → null은 유지, ChaseTimer).
         // true인데 대상이 null·파괴·죽음이면 ITargetProvider 계약 위반이라 FrontmostTarget이 예외를 낸다(조용히 '적 없음'으로 보지 않음).
         private bool Retarget()
         {
@@ -132,10 +142,12 @@ namespace Game.Combat
             {
                 target = next;
                 targetSpawnId = next.SpawnId;
+                chase.Follow(target, targetSpawnId);
                 return true;
             }
             target = null;
             targetSpawnId = 0;
+            chase.Follow(null, 0);
             return false;
         }
 
@@ -160,6 +172,7 @@ namespace Game.Combat
             targetSpawnId = 0;
             Power = 0;
             headingDeg = 0f;
+            chase.Reset();
         }
 
         // 파괴된 MonoBehaviour(풀 없이 Destroy된 적 등)는 C# null이 아니므로 Unity의 == null로도 확인한다.

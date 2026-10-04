@@ -20,6 +20,8 @@ MonoBehaviour:
   waitingSlotSpacing: 0.35
   missileSpeedRatioPerSec: 1.5
   missileTurnDegPerSec: 720
+  missileTurnAccelDegPerSec2: 2880
+  missileDirectSteerAfterSec: 1.2
   arriveDistance: 0.3
   baseDamage: 2
   baseDamagePerUpgradeLevel: 1

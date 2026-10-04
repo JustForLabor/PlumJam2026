@@ -33,8 +33,14 @@ namespace Game.Combat
         [Tooltip("초당 이동 거리 = 이 값 × 전장 높이(BattlefieldWorld.height).")]
         [SerializeField] private float missileSpeedRatioPerSec = 1.5f;
 
-        [Tooltip("초당 최대 선회 각도(도). 낮으면 가까운 목표 주위를 맴돌 수 있다(선회 반경 = 속도 / 각속도).")]
+        [Tooltip("쫓기 시작할 때의 초당 최대 선회 각도(도). 선회 반경 = 속도 / 각속도라 낮으면 가까운 목표 주위를 맴돌 수 있어, 같은 대상을 쫓는 동안 아래 가속으로 늘리고 일정 시간 뒤에는 곧장 꺾는다(10/5 T43).")]
         [SerializeField] private float missileTurnDegPerSec = 720f;
+
+        [Tooltip("같은 대상을 쫓은 시간 1초당 늘어나는 선회(도/초²). 선회값 = MissileTurnDegPerSec + 이 값 × 쫓은 시간(맴돌던 원이 나선으로 좁혀짐). 0 = 가속 없음. 대상이 바뀌면 쫓은 시간 0부터.")]
+        [SerializeField] private float missileTurnAccelDegPerSec2 = 2880f;
+
+        [Tooltip("같은 대상을 이 시간(초) 이상 쫓으면 선회 제한 없이 매 프레임 목표 방향으로 곧장 향한다(맴돌기 안전망, 최대 피격 지연 ≈ 이 시간 + 직선 비행 시간).")]
+        [SerializeField] private float missileDirectSteerAfterSec = 1.2f;
 
         [Tooltip("이 거리(월드 유닛) 안이면 도착.")]
         [SerializeField] private float arriveDistance = 0.3f;
@@ -67,6 +73,8 @@ namespace Game.Combat
         public float WaitingSlotSpacing => waitingSlotSpacing;
         public float MissileSpeedRatioPerSec => missileSpeedRatioPerSec;
         public float MissileTurnDegPerSec => missileTurnDegPerSec;
+        public float MissileTurnAccelDegPerSec2 => missileTurnAccelDegPerSec2;
+        public float MissileDirectSteerAfterSec => missileDirectSteerAfterSec;
         public float ArriveDistance => arriveDistance;
         public int BaseDamage => baseDamage;
         public int BaseDamagePerUpgradeLevel => baseDamagePerUpgradeLevel;
@@ -86,6 +94,8 @@ namespace Game.Combat
             waitingSlotSpacing = Mathf.Max(0f, waitingSlotSpacing);
             missileSpeedRatioPerSec = Mathf.Max(0.01f, missileSpeedRatioPerSec);
             missileTurnDegPerSec = Mathf.Max(1f, missileTurnDegPerSec);
+            missileTurnAccelDegPerSec2 = Mathf.Max(0f, missileTurnAccelDegPerSec2);
+            missileDirectSteerAfterSec = Mathf.Max(0f, missileDirectSteerAfterSec);
             arriveDistance = Mathf.Max(0.01f, arriveDistance);
             baseDamage = Mathf.Max(1, baseDamage);
             baseDamagePerUpgradeLevel = Mathf.Max(0, baseDamagePerUpgradeLevel);
