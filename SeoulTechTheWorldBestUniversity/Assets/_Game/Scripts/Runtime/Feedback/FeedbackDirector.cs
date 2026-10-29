@@ -120,6 +120,7 @@ namespace Game.Feedback
             EventManager.WaveCountdown += OnWaveCountdown;
             EventManager.RoundStarted += OnRoundStarted;
             EventManager.StateChanged += OnStateChanged;
+            EventManager.DefeatShattered += OnDefeatShattered;
         }
 
         private void OnDisable()
@@ -137,6 +138,7 @@ namespace Game.Feedback
             EventManager.WaveCountdown -= OnWaveCountdown;
             EventManager.RoundStarted -= OnRoundStarted;
             EventManager.StateChanged -= OnStateChanged;
+            EventManager.DefeatShattered -= OnDefeatShattered;
             // 꺼진 동안 LateUpdate가 돌지 않으므로, 다시 켰을 때 밀린 머지음이 한꺼번에 나지 않게 버린다.
             ClearMergeChannel();
         }
@@ -224,6 +226,15 @@ namespace Game.Feedback
         }
 
         // 일반 처치는 연타라 셰이크를 작게, 히트스톱은 기본 끔(killHitStop 0). reward는 쓰지 않는다.
+        // 패배 연출에서 포대가 깨지는 순간(10/29 피드백). 보스 처치처럼 크게: 소리·셰이크·반동(히트스톱은 GameOver라 timeScale 1 유지).
+        private void OnDefeatShattered(Vector3 position)
+        {
+            Play(SfxId.BossKill);
+            AddTrauma(_settings.BossKillTrauma);
+            if (_settings.CameraShakeEnabled && cameraShake != null && _settings.BigShotKick > 0f)
+                cameraShake.Kick(0f, -1f, _settings.BigShotKick, _settings.BigShotKickSeconds);
+        }
+
         private void OnEnemyKilled(Vector3 position, int reward, bool isBoss)
         {
             Play(isBoss ? SfxId.BossKill : SfxId.EnemyKill);
