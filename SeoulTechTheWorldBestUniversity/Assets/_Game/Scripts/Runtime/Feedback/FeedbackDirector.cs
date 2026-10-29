@@ -184,9 +184,12 @@ namespace Game.Feedback
             // 피치 = 1 + firePitchPerLevel × (level − 1), 레벨 상한이 없어 하한에서 멈춘다.
             float pitch = 1f + _settings.FirePitchPerLevel * (level - 1);
             Play(SfxId.Fire, 1f, Mathf.Max(_settings.FireMinPitch, pitch));
-            // 큰 한 발(10/29 피드백): 셰이크·히트스톱. 화면 플래시는 UIRoot의 ScreenFlash가 같은 Fired로 낸다.
+            // 큰 한 발(10/29 피드백): 반동·셰이크·히트스톱. 화면 플래시는 UIRoot의 ScreenFlash가 같은 Fired로 낸다.
+            // 노이즈 셰이크만으로는 공통 최대 이동(0.3) 때문에 몇 px밖에 안 움직여, 위로 쏜 반동으로 카메라를 위로 밀어 화면이 아래로 튀게 한다.
             if (level >= _settings.BigShotLevel)
             {
+                if (_settings.CameraShakeEnabled && cameraShake != null && _settings.BigShotKick > 0f)
+                    cameraShake.Kick(0f, 1f, _settings.BigShotKick, _settings.BigShotKickSeconds);
                 AddTrauma(_settings.BigShotTrauma);
                 RequestHitStop(_settings.BigShotHitStop);
             }
@@ -439,6 +442,8 @@ namespace Game.Feedback
             RequireNonNegative(_settings.BigMergeTrauma, "bigMergeTrauma");
             RequireNonNegative(_settings.CritTrauma, "critTrauma");
             RequireNonNegative(_settings.BigShotTrauma, "bigShotTrauma");
+            RequireNonNegative(_settings.BigShotKick, "bigShotKick");
+            RequirePositive(_settings.BigShotKickSeconds, "bigShotKickSeconds");
             // 피격 셰이크: ImpactMath.HitTrauma가 음수·NaN·무한대를 막는다(타격마다 터지기 전에 여기서).
             ImpactMath.HitTrauma(1, _settings.HitTraumaPerDoubling, _settings.HitTraumaMax);
             if (_settings.BigShotLevel < 1)

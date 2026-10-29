@@ -82,10 +82,14 @@ namespace Game.Feedback
         [Header("큰 한 발 (10/29 피드백: 이 레벨 이상 블록 발사)")]
         [Tooltip("이 블록 레벨 이상을 쏘면 큰 한 발 연출(셰이크·히트스톱·화면 플래시). 레벨 6 = 기본 데미지 × 32")]
         [Min(1)] [SerializeField] private int bigShotLevel = 6;
-        [Tooltip("큰 한 발 셰이크")]
-        [Range(0f, 1f)] [SerializeField] private float bigShotTrauma = 0.35f;
-        [Tooltip("큰 한 발 히트스톱(초, 0 = 끔)")]
-        [Min(0f)] [SerializeField] private float bigShotHitStop = 0.06f;
+        [Tooltip("큰 한 발 셰이크(진폭은 trauma²: 0.7 → 최대 이동의 약 0.5배). 0.35는 최대 약 7px라 안 보여 0.7로(10/29)")]
+        [Range(0f, 1f)] [SerializeField] private float bigShotTrauma = 0.7f;
+        [Tooltip("큰 한 발 히트스톱(초, 0 = 끔). 보스 처치와 같은 0.12초(0.06초는 4프레임이라 플래시에 가려짐, 10/29)")]
+        [Min(0f)] [SerializeField] private float bigShotHitStop = 0.12f;
+        [Tooltip("큰 한 발 반동(월드 유닛, 0 = 끔): 화면이 아래로 확 밀렸다가 돌아온다. 셰이크 최대 이동(0.3)과 더해 배경 여유 0.45를 넘지 않게. 0.25 ≈ 30px(1080 너비)")]
+        [Range(0f, 0.4f)] [SerializeField] private float bigShotKick = 0.25f;
+        [Tooltip("큰 한 발 반동이 돌아오는 시간(초, unscaled)")]
+        [Min(0.01f)] [SerializeField] private float bigShotKickSeconds = 0.15f;
         [Tooltip("큰 한 발 화면 플래시 최대 불투명도(0~1, 0 = 끔). ScreenFlash가 읽음")]
         [Range(0f, 1f)] [SerializeField] private float bigShotFlashAlpha = 0.35f;
         [Tooltip("큰 한 발 화면 플래시가 사라지는 시간(초, unscaled)")]
@@ -215,6 +219,8 @@ namespace Game.Feedback
         public int BigShotLevel => bigShotLevel;
         public float BigShotTrauma => bigShotTrauma;
         public float BigShotHitStop => bigShotHitStop;
+        public float BigShotKick => bigShotKick;
+        public float BigShotKickSeconds => bigShotKickSeconds;
         public float BigShotFlashAlpha => bigShotFlashAlpha;
         public float BigShotFlashSeconds => bigShotFlashSeconds;
 
