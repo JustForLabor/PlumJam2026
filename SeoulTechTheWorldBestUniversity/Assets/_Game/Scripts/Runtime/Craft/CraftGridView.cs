@@ -30,6 +30,8 @@ namespace Game.Craft
         [SerializeField] private SwipeInput swipeInput;
         [Tooltip("선택. MetaService(IUpgradeQuery). 라운드 시작 때 그리드 크기·리필 레벨을 읽는다. 비우면 레벨 0(기본 4×4·리필 2)")]
         [SerializeField] private InterfaceRef<IUpgradeQuery> upgrades;
+        [Tooltip("선택. MetaService(IStartWaveSource). 세이브포인트에서 시작하면 처음 블록을 StartBlockLevel로 놓고(10/29) 그 판 새 블록 레벨에 SpawnLevelBonus를 더한다(10/30). 비우면 보통 시작")]
+        [SerializeField] private InterfaceRef<IStartWaveSource> startWaveSource;
 
         [Header("판 그림 (그리드 크기 업그레이드)")]
         [Tooltip("ShakeRoot. 판 n×n이 기본 크기 영역에 들어가도록 기본 칸 수/n 배율로 줄인다(셀 좌표는 그대로 1유닛)")]
@@ -62,6 +64,7 @@ namespace Game.Craft
         private IMergeRule _merge;
         private System.Random _rng;
         private int _refillCount;
+        private int _spawnLevelBonus;
         private readonly List<SpriteRenderer> _cells = new List<SpriteRenderer>();
 
         private MergeGrid _grid;
@@ -375,12 +378,35 @@ namespace Game.Craft
             _spawner.Reset();
             _combo.Reset();
             _spawner.FillStart();
+            RaiseStartBlocks();
             // 10/3 결정: HUD 초기값용으로 값 변화와 관계없이 항상 발행
             EventManager.RaiseLoadedLevelChanged(_ammo.LoadedLevel);
         }
 
         /// <summary>
-        /// 라운드 시작 때 상점 레벨을 읽어 그리드 크기(기본 + 레벨)·빈 그리드 리필 개수(기본 + 레벨)가 바뀌었으면 Logic과 판 그림을 다시 만든다.
+        /// 세이브포인트 시작(10/29): 처음 놓인 블록들을 같은 자리에서 StartBlockLevel로 바꾼다(개수·위치는 그대로).
+        /// 블록 2개 레벨 1·2로는 W11 적(HP 약 9)을 못 버텨서다. 1웨이브 시작(레벨 1)이면 아무것도 하지 않는다.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">IStartWaveSource.StartBlockLevel이 1 미만(구현 계약 위반)</exception>
+        private void RaiseStartBlocks()
+        {
+            IStartWaveSource source = startWaveSource.Value;
+            if (source == null) return;
+            int level = source.StartBlockLevel;
+            if (level < 1)
+                throw new InvalidOperationException($"[Craft] IStartWaveSource.StartBlockLevel이 {level}입니다. 1 이상이어야 합니다. CraftGridView의 startWaveSource에 연결한 구현(MetaService)을 확인하세요.");
+            if (level == 1) return;
+            for (int y = 0; y < _grid.Height; y++)
+            for (int x = 0; x < _grid.Width; x++)
+            {
+                var cell = new Cell(x, y);
+                if (_grid.GetTile(cell).Level >= level || !_grid.TryTake(cell, out TileData tile)) continue;
+                _grid.TryPlace(cell, new TileData(level, tile.Kind));
+            }
+        }
+
+        /// <summary>
+        /// 라운드 시작 때 상점 레벨을 읽어 그리드 크기(기본 + 레벨)·빈 그리드 리필 개수(기본 + 레벨)·세이브포인트 새 블록 레벨 보너스가 바뀌었으면 Logic과 판 그림을 다시 만든다.
         /// upgrades가 비어 있으면 레벨 0. 상점은 라운드 밖에서만 바뀌므로 라운드 중에는 다시 읽지 않는다.
         /// 레벨로 만든 규칙이 잘못되면 로그를 남기고 꺼진다(Awake의 설정 오류와 같은 처리, 기존 Logic은 그대로).
         /// </summary>
@@ -390,17 +416,20 @@ namespace Game.Craft
             IUpgradeQuery query = upgrades.Value;
             int gridLevel = query != null ? query.GetLevel(UpgradeId.GridSize) : 0;
             int refillLevel = query != null ? query.GetLevel(UpgradeId.RefillCount) : 0;
+            IStartWaveSource source = startWaveSource.Value;
+            int levelBonus = source != null ? source.SpawnLevelBonus : 0;
 
             try
             {
                 BoardRules board = CraftUpgradeRules.BoardAt(_baseBoard, gridLevel);
                 int refill = CraftUpgradeRules.RefillOnBoard(_baseSpawn.EmptyRefillCount, refillLevel, board, spawnRules.RefillPerLevel);   // 판 칸 수에서 멈춤(상점 무제한)
-                if (board.Width == _grid.Width && board.Height == _grid.Height && refill == _refillCount)
+                if (board.Width == _grid.Width && board.Height == _grid.Height && refill == _refillCount && levelBonus == _spawnLevelBonus)
                     return true;
 
-                SpawnRules spawn = _baseSpawn.Clone();
+                SpawnRules spawn = _baseSpawn.WithLevelBonus(levelBonus, board.MaxLevel);   // 세이브포인트 시작 판의 새 블록(10/30). 음수면 구현 계약 위반 → 아래에서 꺼짐
                 spawn.EmptyRefillCount = refill;
                 BuildLogic(board, spawn);
+                _spawnLevelBonus = levelBonus;
                 return true;
             }
             catch (ArgumentException e)

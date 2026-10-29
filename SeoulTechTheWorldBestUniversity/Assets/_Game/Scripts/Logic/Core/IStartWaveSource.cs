@@ -8,5 +8,15 @@ namespace Game.Core
     {
         /// <summary>1 이상. 해금한 세이브포인트가 없으면 1.</summary>
         int SelectedStartWave { get; }
+
+        /// <summary>
+        /// 고른 시작 웨이브에서 처음 놓이는 블록 레벨(1 이상, 1 = 보통 시작). Craft(CraftGridView)가 RoundStarted 때 읽는다(10/29).
+        /// </summary>
+        int StartBlockLevel { get; }
+
+        /// <summary>
+        /// 고른 시작 웨이브에서 그 판 동안 새 블록 레벨에 더할 값(0 이상, 0 = 보통). Craft(CraftGridView)가 RoundStarted 때 읽는다(10/30).
+        /// </summary>
+        int SpawnLevelBonus { get; }
     }
 }

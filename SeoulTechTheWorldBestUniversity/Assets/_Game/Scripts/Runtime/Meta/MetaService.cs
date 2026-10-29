@@ -56,6 +56,14 @@ namespace Game.Meta
         public int UnlockedStartWave => EnsureInitialized() ? progress.UnlockedStartWave : 1;
         public int SelectedStartWave => EnsureInitialized() ? progress.SelectedStartWave : 1;
         public int CheckpointEvery => EnsureInitialized() ? rules.CheckpointEvery : MetaRules.DefaultCheckpointEvery;
+        /// <summary>고른 시작 웨이브에서 처음 놓이는 블록 레벨(StartWaveRules.StartBlockLevel). 1 = 보통 시작.</summary>
+        public int StartBlockLevel => EnsureInitialized()
+            ? StartWaveRules.StartBlockLevel(progress.SelectedStartWave, rules.CheckpointEvery, config.StartBlockLevelsPerCheckpoint)
+            : 1;
+        /// <summary>고른 시작 웨이브에서 그 판 동안 새 블록 레벨에 더할 값(StartWaveRules.SpawnLevelBonus). 0 = 보통.</summary>
+        public int SpawnLevelBonus => EnsureInitialized()
+            ? StartWaveRules.SpawnLevelBonus(progress.SelectedStartWave, rules.CheckpointEvery, config.SpawnLevelsPerCheckpoint)
+            : 0;
         /// <summary>시작 웨이브를 고르고 바로 저장한다(메뉴 선택기).</summary>
         /// <exception cref="ArgumentOutOfRangeException">wave가 해금한 세이브포인트가 아님</exception>
         public void SelectStartWave(int wave)

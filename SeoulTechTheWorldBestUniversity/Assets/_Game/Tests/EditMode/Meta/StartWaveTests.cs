@@ -66,6 +66,60 @@ namespace Game.Meta.Tests
             Assert.That(StartWaveRules.IsOption(wave, unlocked, 10), Is.EqualTo(expected));
         }
 
+        [TestCase(1, 1)]
+        [TestCase(10, 1)]
+        [TestCase(11, 3)]
+        [TestCase(21, 5)]
+        [TestCase(31, 7)]
+        public void StartBlockLevel_TwoLevelsPerCheckpoint_GrowsPerCheckpoint(int startWave, int expected)
+        {
+            Assert.That(StartWaveRules.StartBlockLevel(startWave, 10, 2), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void StartBlockLevel_ZeroLevelsPerCheckpoint_AlwaysOne()
+        {
+            Assert.That(StartWaveRules.StartBlockLevel(31, 10, 0), Is.EqualTo(1));
+        }
+
+        [TestCase(0, 10, 2)]
+        [TestCase(11, 0, 2)]
+        [TestCase(11, 10, -1)]
+        public void StartBlockLevel_InvalidArguments_Throws(int startWave, int interval, int perCheckpoint)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => StartWaveRules.StartBlockLevel(startWave, interval, perCheckpoint));
+        }
+
+        [TestCase(1, 0)]
+        [TestCase(10, 0)]
+        [TestCase(11, 1)]
+        [TestCase(21, 2)]
+        [TestCase(31, 3)]
+        public void SpawnLevelBonus_OneLevelPerCheckpoint_GrowsPerCheckpoint(int startWave, int expected)
+        {
+            Assert.That(StartWaveRules.SpawnLevelBonus(startWave, 10, 1), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void SpawnLevelBonus_ZeroLevelsPerCheckpoint_AlwaysZero()
+        {
+            Assert.That(StartWaveRules.SpawnLevelBonus(31, 10, 0), Is.Zero);
+        }
+
+        [TestCase(0, 10, 1)]
+        [TestCase(11, 0, 1)]
+        [TestCase(11, 10, -1)]
+        public void SpawnLevelBonus_InvalidArguments_Throws(int startWave, int interval, int perCheckpoint)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => StartWaveRules.SpawnLevelBonus(startWave, interval, perCheckpoint));
+        }
+
+        [Test]
+        public void StartBlockLevel_HugeLevelsPerCheckpoint_StopsAtIntMax()
+        {
+            Assert.That(StartWaveRules.StartBlockLevel(int.MaxValue, 1, int.MaxValue), Is.EqualTo(int.MaxValue));
+        }
+
         [Test]
         public void MetaRules_CheckpointEveryBelowOne_Throws()
         {

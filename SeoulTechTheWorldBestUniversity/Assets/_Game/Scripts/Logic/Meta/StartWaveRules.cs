@@ -40,6 +40,30 @@ namespace Game.Meta
             return options[index];
         }
 
+        /// <summary>
+        /// 세이브포인트에서 시작할 때 처음 놓이는 블록 레벨(10/29 측정: 블록 2개 레벨 1·2로는 W11 적 HP 약 9를 못 버팀).
+        /// = 1 + levelsPerCheckpoint × (지나온 세이브포인트 수). 1웨이브면 1(보통 시작). 예(간격 10, 2레벨): W11 → 3, W21 → 5, W31 → 7.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">startWave &lt; 1, interval &lt; 1, levelsPerCheckpoint &lt; 0</exception>
+        public static int StartBlockLevel(int startWave, int interval, int levelsPerCheckpoint) =>
+            (int)Math.Min(1L + LevelBonus(startWave, interval, levelsPerCheckpoint), int.MaxValue);
+
+        /// <summary>
+        /// 세이브포인트에서 시작한 판 동안 새 블록 레벨에 더할 값(10/30 측정: W11 시작 때 +1이면 W14~15까지 감).
+        /// = levelsPerCheckpoint × (지나온 세이브포인트 수). 1웨이브면 0. 예(간격 10, 1레벨): W11 → +1, W21 → +2.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">startWave &lt; 1, interval &lt; 1, levelsPerCheckpoint &lt; 0</exception>
+        public static int SpawnLevelBonus(int startWave, int interval, int levelsPerCheckpoint) => LevelBonus(startWave, interval, levelsPerCheckpoint);
+
+        private static int LevelBonus(int startWave, int interval, int levelsPerCheckpoint)
+        {
+            if (startWave < 1) throw new ArgumentOutOfRangeException(nameof(startWave), startWave, "시작 웨이브는 1 이상이어야 합니다.");
+            if (interval < 1) throw new ArgumentOutOfRangeException(nameof(interval), interval, "세이브포인트 간격은 1 이상이어야 합니다.");
+            if (levelsPerCheckpoint < 0) throw new ArgumentOutOfRangeException(nameof(levelsPerCheckpoint), levelsPerCheckpoint, "세이브포인트당 레벨은 0 이상이어야 합니다.");
+            long bonus = (long)levelsPerCheckpoint * ((startWave - 1) / interval);
+            return (int)Math.Min(bonus, int.MaxValue - 1);
+        }
+
         /// <summary>wave가 해금한 후보 중 하나인지.</summary>
         public static bool IsOption(int wave, int unlocked, int interval) =>
             interval >= 1 && wave >= 1 && wave <= unlocked && (wave - 1) % interval == 0;
