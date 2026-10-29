@@ -50,12 +50,19 @@ namespace Game.Meta
 
     public sealed class MetaRules
     {
+        public const int DefaultCheckpointEvery = 10;
         private readonly Dictionary<UpgradeId, UpgradeRule> byId = new Dictionary<UpgradeId, UpgradeRule>();
         public IReadOnlyList<UpgradeRule> Rules { get; }
 
-        public MetaRules(IReadOnlyList<UpgradeRule> rules)
+        /// <summary>세이브포인트 간격(웨이브, 1 이상). StartWaveRules 참고(10/29).</summary>
+        public int CheckpointEvery { get; }
+
+        /// <exception cref="ArgumentException">rules가 null·중복이거나 checkpointEvery &lt; 1</exception>
+        public MetaRules(IReadOnlyList<UpgradeRule> rules, int checkpointEvery = DefaultCheckpointEvery)
         {
             if (rules == null) throw new ArgumentException("업그레이드 규칙 목록이 필요합니다.", nameof(rules));
+            if (checkpointEvery < 1) throw new ArgumentException("세이브포인트 간격은 1 이상이어야 합니다.", nameof(checkpointEvery));
+            CheckpointEvery = checkpointEvery;
             var copy = new List<UpgradeRule>();
             foreach (var rule in rules)
             {

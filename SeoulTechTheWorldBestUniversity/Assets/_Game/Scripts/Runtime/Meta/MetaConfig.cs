@@ -41,6 +41,10 @@ namespace Game.Meta
         [Tooltip("무제한 행의 목록 뒤 비용 증가율(배, 1 이상, 예 1.5). 비용 = 마지막 비용 × 이 값^(초과 레벨). 시작(Awake) 때 읽음")]
         [SerializeField, Min(1f)] private float overflowCostGrowth = UpgradeRule.DefaultOverflowCostGrowth;
         public float OverflowCostGrowth => overflowCostGrowth;
+        [Header("세이브포인트")]
+        [Tooltip("세이브포인트 간격(웨이브, 1 이상, 예 10). 이 간격의 웨이브(10·20…)를 넘겨 다음 웨이브가 시작되면 다음 판부터 그 웨이브(11·21…)에서 시작할 수 있다. 보스 주기(WaveData.BossEvery)와 맞춘다. 시작(Awake) 때 읽음")]
+        [SerializeField, Min(1)] private int checkpointEvery = MetaRules.DefaultCheckpointEvery;
+        public int CheckpointEvery => checkpointEvery;
         public IReadOnlyList<UpgradeDefinition> Upgrades => upgrades == null ? null : Array.AsReadOnly(upgrades);
         public MetaRules ToRules()
         {
@@ -51,7 +55,7 @@ namespace Game.Meta
                 if (definition == null) throw new ArgumentException("MetaConfig의 업그레이드 항목이 비어 있습니다.");
                 rules.Add(definition.ToRule(overflowCostGrowth));
             }
-            return new MetaRules(rules);
+            return new MetaRules(rules, checkpointEvery);
         }
         private void OnValidate()
         {

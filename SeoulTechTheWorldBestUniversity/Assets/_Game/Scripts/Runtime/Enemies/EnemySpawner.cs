@@ -21,6 +21,8 @@ namespace Game.Enemies
         [SerializeField] private int seed;
         [SerializeField] private LineContactRuleAsset contactRule;
         [SerializeField, Min(0f)] private float spawnOffsetRatio = 0.08f;
+        [Tooltip("선택. 세이브포인트 시작 웨이브(MetaService). 비우면 항상 1웨이브부터. RoundStarted 때 읽음(10/29).")]
+        [SerializeField] private InterfaceRef<IStartWaveSource> startWaveSource;
         private IPlayfield field;
         private ILineContactRule contact;
         private WaveSchedule schedule;
@@ -31,7 +33,7 @@ namespace Game.Enemies
         private readonly List<ReturnItem> pending = new List<ReturnItem>();
         private bool running, configured, clearing;
         private int generation;
-        private int startWave = 1; // 일반 빌드에서는 항상 1. 개발 빌드·에디터만 DebugStartWave로 바꾼다.
+        private int startWave = 1; // 개발 빌드·에디터의 DebugStartWave. 1이면 세이브포인트 선택(startWaveSource)을 쓴다.
         private const string FastSpawnKey = "PlumJam.FastSpawn"; // 빠른 진행 마지막 상태(1 = 켜짐). Meta SaveData와 따로 둔다(10/5 T44).
         private bool fastSpawn;
         /// <summary>빠른 진행 토글 상태(10/5 T44). 새 라운드·재시작에도 유지된다.</summary>
@@ -91,9 +93,21 @@ namespace Game.Enemies
             foreach (var data in waveData.Normals) PoolFor(data);
             if (schedule.Rules.BossEvery > 0) PoolFor(waveData.Boss);
             // 1웨이브는 라운드 시작과 함께: WaveStarted(1)과 0초 스폰을 RoundStarted 안에서 바로 처리한다(RoundStats·HUD 초기값).
-            // 아직 StateChanged(→Playing) 전이라 running은 보지 않는다. 개발 빌드에서 시작 웨이브를 골랐으면 그 웨이브가 첫 웨이브다.
-            events.Clear(); schedule.Start(events, startWave); Apply(false);
+            // 아직 StateChanged(→Playing) 전이라 running은 보지 않는다. 개발 빌드에서 시작 웨이브를 골랐으면 그 웨이브,
+            // 아니면 메뉴에서 고른 세이브포인트(10/29)가 첫 웨이브다.
+            events.Clear(); schedule.Start(events, FirstWave()); Apply(false);
             EventManager.RaiseFastSpawnChanged(fastSpawn); // HUD 토글 초기값(10/5 T44)
+        }
+        /// <exception cref="InvalidOperationException">IStartWaveSource.SelectedStartWave가 1 미만(구현 계약 위반)</exception>
+        private int FirstWave()
+        {
+            if (startWave > 1) return startWave;
+            IStartWaveSource source = startWaveSource.Value;
+            if (source == null) return 1;
+            int wave = source.SelectedStartWave;
+            if (wave < 1)
+                throw new InvalidOperationException($"[Enemies] IStartWaveSource.SelectedStartWave가 {wave}입니다. 1 이상이어야 합니다. EnemySpawner의 startWaveSource에 연결한 구현(MetaService)을 확인하세요.");
+            return wave;
         }
         // 빠른 진행 토글(10/5 T44). Playing이 아니면 무시(UI 이벤트 규칙). 바뀌면 바로 저장하고 알린다.
         private void OnFastSpawnToggleRequested(bool on)
