@@ -184,6 +184,12 @@ namespace Game.Feedback
             // 피치 = 1 + firePitchPerLevel × (level − 1), 레벨 상한이 없어 하한에서 멈춘다.
             float pitch = 1f + _settings.FirePitchPerLevel * (level - 1);
             Play(SfxId.Fire, 1f, Mathf.Max(_settings.FireMinPitch, pitch));
+            // 큰 한 발(10/29 피드백): 셰이크·히트스톱. 화면 플래시는 UIRoot의 ScreenFlash가 같은 Fired로 낸다.
+            if (level >= _settings.BigShotLevel)
+            {
+                AddTrauma(_settings.BigShotTrauma);
+                RequestHitStop(_settings.BigShotHitStop);
+            }
         }
 
         private void OnMisfired()
@@ -200,6 +206,8 @@ namespace Game.Feedback
             if (!killingBlow)
                 Play(SfxId.Hit);
             ShowDamagePopup(position, damage, killingBlow);
+            // 피해에 비례한 셰이크(10/29 피드백). 처치 타격도 더해지고, 처치 셰이크(killTrauma)는 EnemyKilled에서 따로 더한다.
+            AddTrauma(ImpactMath.HitTrauma(damage, _settings.HitTraumaPerDoubling, _settings.HitTraumaMax));
         }
 
         // 치명타(#45): 발사 때 포대 대기 위치에서 발행. 높인 Hit 소리 + 작은 셰이크 + 포대 위 "CRIT" 숫자.
@@ -430,6 +438,11 @@ namespace Game.Feedback
             RequireNonNegative(_settings.BossWarningTrauma, "bossWarningTrauma");
             RequireNonNegative(_settings.BigMergeTrauma, "bigMergeTrauma");
             RequireNonNegative(_settings.CritTrauma, "critTrauma");
+            RequireNonNegative(_settings.BigShotTrauma, "bigShotTrauma");
+            // 피격 셰이크: ImpactMath.HitTrauma가 음수·NaN·무한대를 막는다(타격마다 터지기 전에 여기서).
+            ImpactMath.HitTrauma(1, _settings.HitTraumaPerDoubling, _settings.HitTraumaMax);
+            if (_settings.BigShotLevel < 1)
+                throw new ArgumentOutOfRangeException("bigShotLevel", _settings.BigShotLevel, "bigShotLevel은 1 이상이어야 합니다.");
 
             // 그리드 흔들림: Wiggle.Evaluate가 시간·왕복 횟수 0 이하를 예외로 막는다.
             RequireNonNegative(_settings.WiggleAmplitude, "wiggleAmplitude");
@@ -442,6 +455,7 @@ namespace Game.Feedback
             RequireHitStop(_settings.KillHitStop, "killHitStop");
             RequireHitStop(_settings.BossKillHitStop, "bossKillHitStop");
             RequireHitStop(_settings.LineHitStop, "lineHitStop");
+            RequireHitStop(_settings.BigShotHitStop, "bigShotHitStop");
 
             // 데미지 숫자: DamagePopupMath·DamagePopup.Show가 수명 0 이하·상승·배율 음수·NaN·무한대를 예외로 막는다(첫 타격에서 터지기 전에 여기서).
             RequireNonNegative(_settings.PopupScale, "popupScale");

@@ -273,6 +273,7 @@ GameObject:
   m_Component:
   - component: {fileID: 5891015798145402465}
   - component: {fileID: 3938437687475395607}
+  - component: {fileID: 5257912006182810741}
   m_Layer: 0
   m_Name: NormalEnemy
   m_TagString: Untagged
@@ -311,3 +312,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   visual: {fileID: 5557792734693020030}
   hpLabel: {fileID: 3210906888703292085}
+--- !u!114 &5257912006182810741
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6070167136203157695}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f55226163ff973a49ae9e33a2f239a40, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  visual: {fileID: 5557792734693020030}
+  flashColor: {r: 1, g: 1, b: 1, a: 1}
+  flashSeconds: 0.08
+  punchScale: 1.12

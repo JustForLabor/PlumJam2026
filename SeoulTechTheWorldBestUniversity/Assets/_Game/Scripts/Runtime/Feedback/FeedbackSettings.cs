@@ -74,6 +74,22 @@ namespace Game.Feedback
         [Range(0f, 1f)] [SerializeField] private float bossWarningTrauma = 0.3f;
         [Tooltip("bigMergeLevel 이상 병합. MergeBig 소리와 같은 순간에 더한다")]
         [Range(0f, 1f)] [SerializeField] private float bigMergeTrauma = 0.08f;
+        [Tooltip("적 피격 셰이크: 피해 2배마다 더하는 trauma(10/29 피드백). trauma = min(상한, 이 값 × log2(피해 + 1)). 0 = 끔")]
+        [Range(0f, 0.2f)] [SerializeField] private float hitTraumaPerDoubling = 0.03f;
+        [Tooltip("적 피격 셰이크 한 번의 trauma 상한")]
+        [Range(0f, 1f)] [SerializeField] private float hitTraumaMax = 0.4f;
+
+        [Header("큰 한 발 (10/29 피드백: 이 레벨 이상 블록 발사)")]
+        [Tooltip("이 블록 레벨 이상을 쏘면 큰 한 발 연출(셰이크·히트스톱·화면 플래시). 레벨 6 = 기본 데미지 × 32")]
+        [Min(1)] [SerializeField] private int bigShotLevel = 6;
+        [Tooltip("큰 한 발 셰이크")]
+        [Range(0f, 1f)] [SerializeField] private float bigShotTrauma = 0.35f;
+        [Tooltip("큰 한 발 히트스톱(초, 0 = 끔)")]
+        [Min(0f)] [SerializeField] private float bigShotHitStop = 0.06f;
+        [Tooltip("큰 한 발 화면 플래시 최대 불투명도(0~1, 0 = 끔). ScreenFlash가 읽음")]
+        [Range(0f, 1f)] [SerializeField] private float bigShotFlashAlpha = 0.35f;
+        [Tooltip("큰 한 발 화면 플래시가 사라지는 시간(초, unscaled)")]
+        [Min(0.01f)] [SerializeField] private float bigShotFlashSeconds = 0.18f;
 
         [Header("그리드 흔들림 (불발)")]
         [Tooltip("최대 좌우 이동(월드 유닛)")]
@@ -193,6 +209,14 @@ namespace Game.Feedback
         public float LineHitTrauma => lineHitTrauma;
         public float BossWarningTrauma => bossWarningTrauma;
         public float BigMergeTrauma => bigMergeTrauma;
+        public float HitTraumaPerDoubling => hitTraumaPerDoubling;
+        public float HitTraumaMax => hitTraumaMax;
+
+        public int BigShotLevel => bigShotLevel;
+        public float BigShotTrauma => bigShotTrauma;
+        public float BigShotHitStop => bigShotHitStop;
+        public float BigShotFlashAlpha => bigShotFlashAlpha;
+        public float BigShotFlashSeconds => bigShotFlashSeconds;
 
         public float WiggleAmplitude => wiggleAmplitude;
         public float WiggleDuration => wiggleDuration;
