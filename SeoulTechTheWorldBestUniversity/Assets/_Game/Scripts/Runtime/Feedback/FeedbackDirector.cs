@@ -121,6 +121,7 @@ namespace Game.Feedback
             EventManager.RoundStarted += OnRoundStarted;
             EventManager.StateChanged += OnStateChanged;
             EventManager.DefeatShattered += OnDefeatShattered;
+            EventManager.BossCleared += OnBossCleared;
         }
 
         private void OnDisable()
@@ -139,6 +140,7 @@ namespace Game.Feedback
             EventManager.RoundStarted -= OnRoundStarted;
             EventManager.StateChanged -= OnStateChanged;
             EventManager.DefeatShattered -= OnDefeatShattered;
+            EventManager.BossCleared -= OnBossCleared;
             // 꺼진 동안 LateUpdate가 돌지 않으므로, 다시 켰을 때 밀린 머지음이 한꺼번에 나지 않게 버린다.
             ClearMergeChannel();
         }
@@ -233,6 +235,15 @@ namespace Game.Feedback
             AddTrauma(_settings.BossKillTrauma);
             if (_settings.CameraShakeEnabled && cameraShake != null && _settings.BigShotKick > 0f)
                 cameraShake.Kick(0f, -1f, _settings.BigShotKick, _settings.BigShotKickSeconds);
+        }
+
+        // 보스 클리어(10/29 피드백): 최대 셰이크 + 위로 반동(화면이 아래로 쿵) + 긴 히트스톱. 화면 플래시는 ScreenFlash, 배너는 UI.
+        private void OnBossCleared(int wave)
+        {
+            if (_settings.CameraShakeEnabled && cameraShake != null && _settings.BossClearKick > 0f)
+                cameraShake.Kick(0f, 1f, _settings.BossClearKick, _settings.BossClearKickSeconds);
+            AddTrauma(_settings.BossClearTrauma);
+            RequestHitStop(_settings.BossClearHitStop);
         }
 
         private void OnEnemyKilled(Vector3 position, int reward, bool isBoss)
@@ -454,6 +465,10 @@ namespace Game.Feedback
             RequireNonNegative(_settings.CritTrauma, "critTrauma");
             RequireNonNegative(_settings.BigShotTrauma, "bigShotTrauma");
             RequireNonNegative(_settings.BigShotKick, "bigShotKick");
+            RequireNonNegative(_settings.BossClearTrauma, "bossClearTrauma");
+            RequireNonNegative(_settings.BossClearKick, "bossClearKick");
+            RequirePositive(_settings.BossClearKickSeconds, "bossClearKickSeconds");
+            RequireHitStop(_settings.BossClearHitStop, "bossClearHitStop");
             RequirePositive(_settings.BigShotKickSeconds, "bigShotKickSeconds");
             // 피격 셰이크: ImpactMath.HitTrauma가 음수·NaN·무한대를 막는다(타격마다 터지기 전에 여기서).
             ImpactMath.HitTrauma(1, _settings.HitTraumaPerDoubling, _settings.HitTraumaMax);

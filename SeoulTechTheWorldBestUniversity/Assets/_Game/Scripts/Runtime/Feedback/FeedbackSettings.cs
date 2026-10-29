@@ -90,6 +90,21 @@ namespace Game.Feedback
         [Range(0f, 0.4f)] [SerializeField] private float bigShotKick = 0.25f;
         [Tooltip("큰 한 발 반동이 돌아오는 시간(초, unscaled)")]
         [Min(0.01f)] [SerializeField] private float bigShotKickSeconds = 0.15f;
+        [Header("보스 클리어 (10/29 피드백: 보스 처치로 웨이브가 끝날 때)")]
+        [Tooltip("보스 클리어 셰이크(1 = 최대)")]
+        [Range(0f, 1f)] [SerializeField] private float bossClearTrauma = 1f;
+        [Tooltip("보스 클리어 반동(월드 유닛, 0 = 끔): 화면이 위로 확 밀렸다가 돌아온다. 셰이크와 더해 배경 여유 0.45 근처까지")]
+        [Range(0f, 0.4f)] [SerializeField] private float bossClearKick = 0.3f;
+        [Tooltip("보스 클리어 반동이 돌아오는 시간(초, unscaled)")]
+        [Min(0.01f)] [SerializeField] private float bossClearKickSeconds = 0.3f;
+        [Tooltip("보스 클리어 히트스톱(초, 0 = 끔). GameManager 상한 0.3초")]
+        [Min(0f)] [SerializeField] private float bossClearHitStop = 0.25f;
+        [Tooltip("보스 클리어 화면 플래시 최대 불투명도(0~1, 0 = 끔). ScreenFlash가 읽음")]
+        [Range(0f, 1f)] [SerializeField] private float bossClearFlashAlpha = 0.5f;
+        [Tooltip("보스 클리어 화면 플래시가 사라지는 시간(초, unscaled)")]
+        [Min(0.01f)] [SerializeField] private float bossClearFlashSeconds = 0.35f;
+
+        [Header("큰 한 발 화면 플래시")]
         [Tooltip("큰 한 발 화면 플래시 최대 불투명도(0~1, 0 = 끔). ScreenFlash가 읽음")]
         [Range(0f, 1f)] [SerializeField] private float bigShotFlashAlpha = 0.35f;
         [Tooltip("큰 한 발 화면 플래시가 사라지는 시간(초, unscaled)")]
@@ -219,6 +234,12 @@ namespace Game.Feedback
         public int BigShotLevel => bigShotLevel;
         public float BigShotTrauma => bigShotTrauma;
         public float BigShotHitStop => bigShotHitStop;
+        public float BossClearTrauma => bossClearTrauma;
+        public float BossClearKick => bossClearKick;
+        public float BossClearKickSeconds => bossClearKickSeconds;
+        public float BossClearHitStop => bossClearHitStop;
+        public float BossClearFlashAlpha => bossClearFlashAlpha;
+        public float BossClearFlashSeconds => bossClearFlashSeconds;
         public float BigShotKick => bigShotKick;
         public float BigShotKickSeconds => bigShotKickSeconds;
         public float BigShotFlashAlpha => bigShotFlashAlpha;

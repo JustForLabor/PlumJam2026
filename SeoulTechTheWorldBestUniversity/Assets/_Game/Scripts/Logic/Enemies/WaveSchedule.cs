@@ -183,6 +183,22 @@ namespace Game.Enemies
             }
         }
 
+        /// <summary>
+        /// 보스 클리어(10/29 피드백): 진행 중인 보스 웨이브에서 보스가 처치되면 남은 예정 스폰을 버리고 바로 소탕(WaveCleared → 쉬는 시간)으로 넘어간다.
+        /// 필드에 남은 적 처리는 호출자 몫(EnemySpawner가 같이 처치한다). 보스 웨이브가 아니거나 쉬는 시간·라운드 밖이면 아무것도 하지 않는다
+        /// (시간 초과로 다음 웨이브에 넘어간 뒤 지난 웨이브 보스를 잡은 경우 등).
+        /// </summary>
+        /// <returns>소탕으로 넘어갔으면 true</returns>
+        /// <exception cref="ArgumentNullException">output이 null</exception>
+        public bool BossDefeated(List<WaveEvent> output)
+        {
+            if (output == null) throw new ArgumentNullException(nameof(output));
+            if (!IsRunning || IsIntermission || !IsBossWave || Wave == int.MaxValue) return false;
+            slot = slots;
+            BeginIntermission(output);
+            return true;
+        }
+
         private void BeginWave(int wave, List<WaveEvent> output)
         {
             Wave = wave; IsBossWave = Rules.IsBossWave(wave); IsIntermission = false;

@@ -46,6 +46,12 @@ MonoBehaviour:
   bigShotHitStop: 0.12
   bigShotKick: 0.25
   bigShotKickSeconds: 0.15
+  bossClearTrauma: 1
+  bossClearKick: 0.3
+  bossClearKickSeconds: 0.3
+  bossClearHitStop: 0.25
+  bossClearFlashAlpha: 0.5
+  bossClearFlashSeconds: 0.35
   bigShotFlashAlpha: 0.35
   bigShotFlashSeconds: 0.18
   wiggleAmplitude: 0.12
