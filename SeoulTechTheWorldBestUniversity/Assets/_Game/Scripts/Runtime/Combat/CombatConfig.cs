@@ -61,9 +61,13 @@ namespace Game.Combat
         [Min(1)]
         [SerializeField] private int baseDamage = 1;
 
-        [Tooltip("기본 데미지 강화(BaseDamage) 1레벨당 증가량(예 1). 기본 데미지 = baseDamage + 레벨 × 이 값. 처음 쓸 때·라운드 시작 때 읽음.")]
+        [Tooltip("기본 데미지 강화(BaseDamage) 1레벨당 기본 데미지 증가량(예 0). 기본 데미지 = baseDamage + 레벨 × 이 값. 기본 데미지가 배율표에 곱해져 강화 효과가 크므로 10/29부터 0(아래 퍼센트 보너스 사용). 처음 쓸 때·라운드 시작 때 읽음.")]
         [Min(0)]
-        [SerializeField] private int baseDamagePerUpgradeLevel = 1;
+        [SerializeField] private int baseDamagePerUpgradeLevel = 0;
+
+        [Tooltip("기본 데미지 강화(BaseDamage) 1레벨당 모든 블록 위력 보너스(%, 예 10). 위력 = floor(기본 데미지 × 배율 × (100 + 레벨 × 이 값) / 100). 10/29 피드백. 처음 쓸 때·라운드 시작 때 읽음.")]
+        [Min(0)]
+        [SerializeField] private int damageBonusPercentPerUpgradeLevel = 10;
 
         [Tooltip("배율표(각 칸 1 이상). 인덱스 = level − 1. 예 {1,2,4,…} → 레벨 3 = 기본 데미지 × 4. 표보다 높은 레벨은 마지막 값에서 레벨마다 2배. 처음 쓸 때 한 번 복사해 씀 — 플레이 중 변경은 다음 실행부터.")]
         [SerializeField] private int[] multiplierByLevel = { 1, 2, 4, 8, 16, 32, 64 };
@@ -93,6 +97,19 @@ namespace Game.Combat
         public float ArriveDistance => arriveDistance;
         public int BaseDamage => baseDamage;
         public int BaseDamagePerUpgradeLevel => baseDamagePerUpgradeLevel;
+        public int DamageBonusPercentPerUpgradeLevel => damageBonusPercentPerUpgradeLevel;
+
+        /// <summary>
+        /// 기본 데미지 강화 upgradeLevel일 때 블록 레벨 blockLevel의 위력 = UpgradeDamage.Apply(calculator(BaseDamageAt(강화), 블록 레벨), 강화, 퍼센트).
+        /// PowerFormula와 밸런스 창 미리보기가 같은 값을 쓰도록 여기 한 곳에 둔다.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">calculator가 null</exception>
+        /// <exception cref="ArgumentOutOfRangeException">blockLevel &lt; 1 또는 upgradeLevel &lt; 0</exception>
+        public int PowerAt(DamageCalculator calculator, int blockLevel, int upgradeLevel)
+        {
+            if (calculator == null) throw new ArgumentNullException(nameof(calculator));
+            return UpgradeDamage.Apply(calculator.Calculate(BaseDamageAt(upgradeLevel), blockLevel), upgradeLevel, damageBonusPercentPerUpgradeLevel);
+        }
 
         /// <summary>
         /// 기본 데미지 강화 level일 때의 기본 데미지 = baseDamage + level × baseDamagePerUpgradeLevel(int 상한에서 멈춤).
@@ -126,6 +143,7 @@ namespace Game.Combat
             arriveDistance = Mathf.Max(0.01f, arriveDistance);
             baseDamage = Mathf.Max(1, baseDamage);
             baseDamagePerUpgradeLevel = Mathf.Max(0, baseDamagePerUpgradeLevel);
+            damageBonusPercentPerUpgradeLevel = Mathf.Max(0, damageBonusPercentPerUpgradeLevel);
             critChancePerLevel = Mathf.Clamp01(critChancePerLevel);
             critMultiplier = Mathf.Max(1, critMultiplier);
             if (multiplierByLevel == null || multiplierByLevel.Length == 0)

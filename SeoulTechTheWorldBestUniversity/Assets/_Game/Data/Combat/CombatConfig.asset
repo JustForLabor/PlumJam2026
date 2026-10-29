@@ -24,7 +24,8 @@ MonoBehaviour:
   missileDirectSteerAfterSec: 1.2
   arriveDistance: 0.3
   baseDamage: 2
-  baseDamagePerUpgradeLevel: 1
+  baseDamagePerUpgradeLevel: 0
+  damageBonusPercentPerUpgradeLevel: 10
   multiplierByLevel: 01000000020000000400000008000000100000002000000040000000
   carryOverByDefault: 1
   critChancePerLevel: 0.05
