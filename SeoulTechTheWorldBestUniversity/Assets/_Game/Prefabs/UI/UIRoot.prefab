@@ -1368,6 +1368,7 @@ GameObject:
   - component: {fileID: 4731685676681444755}
   - component: {fileID: 1797983582582795494}
   - component: {fileID: 1014434500233387330}
+  - component: {fileID: 2080763069322641395}
   m_Layer: 0
   m_Name: UIRoot
   m_TagString: Untagged
@@ -9402,3 +9403,15 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!114 &2080763069322641395
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 826023847381370329}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a41f08d906500a41baaf237844d0240, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:

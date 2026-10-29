@@ -19,7 +19,7 @@ namespace Game.Craft
     ///   손을 뗌: 제스처 끝. 다음 누름부터 새 제스처.
     /// Locked = true이면 새 제스처를 무시하고 진행 중 제스처를 취소한다. 풀어도 이미 누르고 있던 손가락은 다시 눌러야 한다.
     /// Playing 여부는 보지 않는다. 상태에 따른 잠금은 CraftGridView가 Locked로 한다(명세).
-    /// 에디터(UNITY_EDITOR)에서는 방향키(Keyboard.current)도 Swiped를 낸다(키 1번 = 1회, Locked면 무시).
+    /// 키보드(PC 빌드·에디터, 10/29 피드백): 방향키·WASD도 Swiped를 낸다(키 1번 = 1회, Locked면 무시, KeyDirection).
     /// 잘못된 설정은 건너뛰지 않고 InvalidOperationException으로 드러낸다(스와이프가 조용히 안 먹는 상태를 만들지 않음):
     ///   ISwipeArea.CellWorldSize가 0 이하·NaN·무한대(ISwipeArea 구현 오류) → CraftGridView 확인.
     ///   화면 → 월드 변환 결과가 NaN·무한대, 1픽셀당 월드 길이가 0 이하 → worldCamera 설정 확인.
@@ -43,7 +43,7 @@ namespace Game.Craft
         private Pointer gesturePointer;   // 제스처를 시작한 포인터. Pointer.current가 다른 장치로 바뀌면 취소한다.
         private bool locked;
 
-        /// <summary>제스처 1회당 1번(에디터 방향키는 키 1번당 1번). 핸들러 예외는 EventManager.Invoke로 격리된다.</summary>
+        /// <summary>제스처 1회당 1번(방향키·WASD는 키 1번당 1번). 핸들러 예외는 EventManager.Invoke로 격리된다.</summary>
         public event Action<Direction> Swiped;
 
         /// <summary>true면 새 제스처를 무시하고 진행 중 제스처를 취소한다. CraftGridView가 상태·연출에 따라 바꾼다.</summary>
@@ -78,10 +78,8 @@ namespace Game.Craft
         private void Update()
         {
             if (locked) return;
-#if UNITY_EDITOR
-            PollEditorKeys();
+            PollKeys();
             if (locked || !enabled) return;   // 방향키 Swiped 핸들러가 잠갔거나 껐을 수 있다.
-#endif
             PollPointer();
         }
 
@@ -187,19 +185,21 @@ namespace Game.Craft
             gesturePointer = null;
         }
 
-#if UNITY_EDITOR
-        // 에디터 전용: 방향키 1번 = Swiped 1회(포인터 제스처와 별개). 한 프레임에 여러 키가 눌리면 Up·Down·Left·Right 순으로 하나만 낸다.
-        private void PollEditorKeys()
+        // 방향키·WASD 1번 = Swiped 1회(포인터 제스처와 별개). 한 프레임에 여러 키가 눌리면 Up·Down·Left·Right 순으로 하나만 낸다.
+        // 키보드가 없는 기기(폰)에서는 Keyboard.current가 null이라 건너뛴다.
+        private void PollKeys()
         {
             Keyboard keyboard = Keyboard.current;
             if (keyboard == null) return;
 
-            if (keyboard.upArrowKey.wasPressedThisFrame) EventManager.Invoke(Swiped, Direction.Up);
-            else if (keyboard.downArrowKey.wasPressedThisFrame) EventManager.Invoke(Swiped, Direction.Down);
-            else if (keyboard.leftArrowKey.wasPressedThisFrame) EventManager.Invoke(Swiped, Direction.Left);
-            else if (keyboard.rightArrowKey.wasPressedThisFrame) EventManager.Invoke(Swiped, Direction.Right);
+            if (KeyDirection.TryResolve(
+                    keyboard.upArrowKey.wasPressedThisFrame || keyboard.wKey.wasPressedThisFrame,
+                    keyboard.downArrowKey.wasPressedThisFrame || keyboard.sKey.wasPressedThisFrame,
+                    keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame,
+                    keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame,
+                    out Direction dir))
+                EventManager.Invoke(Swiped, dir);
         }
-#endif
 
         private bool Require(bool present, string fieldName)
         {
