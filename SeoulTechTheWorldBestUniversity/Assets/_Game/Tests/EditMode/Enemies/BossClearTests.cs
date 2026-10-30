@@ -58,13 +58,16 @@ namespace Game.Enemies.Tests
         }
 
         [Test]
-        public void BossDefeated_AfterTimeoutIntoNextWave_DoesNothing()
+        public void BossDefeated_AfterNextWaveStarted_DoesNothing()
         {
+            // 보스 웨이브가 끝나고 다음(일반) 웨이브가 시작된 뒤에는 보스 처치로 소탕하지 않는다.
             var s = Make(); var o = new List<WaveEvent>(); s.Start(o, 10);
-            s.Tick(30f, false, false, o);   // 시간 초과로 11웨이브
+            s.BossDefeated(o);
+            s.Tick(3f, false, false, o);
             Assert.That(s.Wave, Is.EqualTo(11));
             o.Clear();
             Assert.That(s.BossDefeated(o), Is.False);
+            Assert.That(o, Is.Empty);
         }
 
         [Test]
