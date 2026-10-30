@@ -126,7 +126,10 @@ namespace Game.EditorTools
         {
             switch (id)
             {
-                case UpgradeId.BaseDamage: EffectField(combat, "baseDamagePerUpgradeLevel", "효과: 레벨당 기본 데미지 +"); break;
+                case UpgradeId.BaseDamage:
+                    EffectField(combat, "damageBonusPercentPerUpgradeLevel", "효과: 레벨당 모든 블록 위력 +%");
+                    EffectField(combat, "baseDamagePerUpgradeLevel", "효과: 레벨당 기본 데미지 +");
+                    break;
                 case UpgradeId.CritChance: EffectField(combat, "critChancePerLevel", "효과: 레벨당 치명타 확률(0~1)"); break;
                 case UpgradeId.WaitingSlots: EffectField(combat, "waitingSlotsPerLevel", "효과: 레벨당 대기 미사일 칸 +"); break;
                 case UpgradeId.MaxHp: EffectField(health, "MaxPerUpgradeLevel", "효과: 레벨당 하트 +"); break;
@@ -172,7 +175,7 @@ namespace Game.EditorTools
             DamageCalculator calc = combat.CreateCalculator();
             yield return new[] { "블록 레벨", "위력(강화 0)", "위력(기본 데미지 5단계)" };
             for (int level = 1; level <= PreviewBlockLevels; level++)
-                yield return new[] { level.ToString(), calc.Calculate(combat.BaseDamageAt(0), level).ToString(), calc.Calculate(combat.BaseDamageAt(5), level).ToString() };
+                yield return new[] { level.ToString(), combat.PowerAt(calc, level, 0).ToString(), combat.PowerAt(calc, level, 5).ToString() };
         }
 
         private static IEnumerable<string[]> ShopPreview(MetaConfig meta, UpgradeId id, CombatConfig combat, PlayerHealthData health, SpawnRulesAsset spawn, BoardRulesAsset board)
@@ -194,7 +197,7 @@ namespace Game.EditorTools
         {
             switch (id)
             {
-                case UpgradeId.BaseDamage: return combat != null ? $"기본 데미지 {combat.BaseDamageAt(level)}" : "";
+                case UpgradeId.BaseDamage: return combat != null ? $"기본 데미지 {combat.BaseDamageAt(level)}, 위력 +{(long)level * combat.DamageBonusPercentPerUpgradeLevel}%" : "";
                 case UpgradeId.CritChance: return combat != null ? $"치명타 {CritRule.ChanceAt(level, combat.CritChancePerLevel):P0}" : "";
                 case UpgradeId.WaitingSlots: return combat != null ? $"대기 칸 {WaitingSlots.CapacityAt(combat.MaxWaiting, level, combat.WaitingSlotsPerLevel)}" : "";
                 case UpgradeId.MaxHp: return health != null ? $"하트 {health.MaxAt(level)}" : "";

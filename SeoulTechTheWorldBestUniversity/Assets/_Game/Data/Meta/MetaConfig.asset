@@ -18,8 +18,7 @@ MonoBehaviour:
     unlimited: 1
     costs: 0f0000001e000000320000005000000078000000
     displayName: "\uAE30\uBCF8 \uB370\uBBF8\uC9C0"
-    description: "\uBE14\uB85D \uC704\uB825\uC758 \uAE30\uBCF8 \uB370\uBBF8\uC9C0
-      +1(\uB808\uBCA8\uB2F9)"
+    description: "\uBAA8\uB4E0 \uBE14\uB85D \uC704\uB825 +10%(\uB808\uBCA8\uB2F9)"
     icon: {fileID: 0}
   - id: 2
     maxLevel: 5
