@@ -12,7 +12,7 @@ namespace Game.Enemies
         [Min(1)] public int Hp = 4;
         [Tooltip("초당 낙하 진행률(출발 높이 → 방어선 거리 대비 비율, 예 0.06 → 1웨이브 약 17초에 방어선 도달). 웨이브 속도 배율(WaveData)을 곱함. 스폰 때 읽음.")]
         [Min(0)] public float SpeedRatioPerSec = 0.08f;
-        [Tooltip("방어선에 닿았을 때 잃는 플레이어 HP(하트 수, 예 일반 1·보스 3). 닿는 순간 읽음.")]
+        [Tooltip("방어선에 닿았을 때 잃는 플레이어 HP(하트 수, 예 일반 1). 닿는 순간 읽음. 보스는 이 값과 관계없이 즉사(게임 오버, 10/30 LineDamageRule).")]
         [Min(1)] public int LineDamage = 1;
         [Tooltip("처치 보상(재화, 예 일반 1·보스 10). 처치 순간 읽음.")]
         [Min(0)] public int Reward = 1;

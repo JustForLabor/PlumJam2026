@@ -13,6 +13,8 @@ namespace Game.Enemies
     ///     → 소탕: 예정 스폰이 다 나왔고 필드가 비었으면(fieldEmpty, 이전 웨이브에서 넘어온 적 포함) WaveCleared를 내고 쉬는 시간으로.
     ///       이번 Tick에 스폰을 냈으면 그 적은 아직 필드에 없으므로(호출자가 output을 처리한 뒤에 생김) 다음 Tick부터 본다.
     ///     → 시간 초과: 웨이브 시계가 WaveSeconds가 되면 쉬는 시간 없이 바로 다음 웨이브(남은 적은 그대로).
+    ///     보스 웨이브(10/30 규칙): 소탕·시간 초과가 없고 보스를 처치해야만(BossDefeated) 끝난다. 예정된 일반 적만 나오고 그 뒤로는 더 나오지 않는다.
+    ///       보스가 방어선에 닿으면 그대로 게임 오버(LineDamageRule, 호출자 몫).
     ///   쉬는 시간(소탕 때만): IntermissionSeconds 동안 스폰 없음·웨이브 시계 정지. 남은 시간이 정수 초를 지날 때마다 Countdown, 끝나면 다음 WaveStarted.
     /// Start·Tick이 끝나면 그동안 일어난 항목이 시간 순서대로 output에 들어가 있다(dt가 커서 여러 웨이브를 건너도 같다).
     /// 한 웨이브 안에서는 WaveStarted가 그 웨이브의 Spawn보다 먼저다. 빠른 진행 여부는 Tick마다 받으므로 웨이브 중간에 바꾸면 그 순간부터 남은 스폰 간격이 바뀐다.
@@ -79,7 +81,7 @@ namespace Game.Enemies
         public bool IsBossWave { get; private set; }
         /// <summary>소탕 뒤 쉬는 시간인가.</summary>
         public bool IsIntermission { get; private set; }
-        /// <summary>현재 웨이브 실제 경과(초, 쉬는 시간 제외). WaveSeconds가 되면 다음 웨이브.</summary>
+        /// <summary>현재 웨이브 실제 경과(초, 쉬는 시간 제외). WaveSeconds가 되면 다음 웨이브(보스 웨이브는 WaveSeconds를 넘어 계속 흐름).</summary>
         public double WaveClock => !IsRunning ? 0d : (IsIntermission ? clearedAt : Elapsed) - waveStart;
         /// <summary>이번 웨이브의 예정 스폰이 모두 나왔는가.</summary>
         public bool AllSpawned => IsRunning && !IsIntermission && slot >= slots;
@@ -154,8 +156,8 @@ namespace Game.Enemies
                     continue;
                 }
 
-                // 진행 중: 소탕은 남은 시간을 쓰기 전에 본다(필드가 빈 순간 = 이번 Tick 시작).
-                if (slot >= slots && fieldEmpty && !spawned && Wave < int.MaxValue)
+                // 진행 중: 소탕은 남은 시간을 쓰기 전에 본다(필드가 빈 순간 = 이번 Tick 시작). 보스 웨이브는 BossDefeated로만 끝난다.
+                if (!IsBossWave && slot >= slots && fieldEmpty && !spawned && Wave < int.MaxValue)
                 {
                     BeginIntermission(output);
                     continue;
@@ -163,7 +165,7 @@ namespace Game.Enemies
                 if (Elapsed >= end) return;
 
                 double rate = fast ? FastRate : 1d;
-                double waveEnd = waveStart + Rules.WaveSeconds;
+                double waveEnd = IsBossWave ? double.PositiveInfinity : waveStart + Rules.WaveSeconds;   // 보스 웨이브는 시간 초과 없음
                 double spawnAt = slot < slots ? Elapsed + Math.Max(0d, SpawnTime(slot) - spawnClock) / rate : double.PositiveInfinity;
                 double next = Math.Min(end, Math.Min(waveEnd, spawnAt));
                 // 스폰 시각에 닿았으면 스폰 시계를 그 칸 시각에 정확히 맞춰 누적 오차가 다음 칸으로 번지지 않게 한다.
@@ -186,7 +188,7 @@ namespace Game.Enemies
         /// <summary>
         /// 보스 클리어(10/29 피드백): 진행 중인 보스 웨이브에서 보스가 처치되면 남은 예정 스폰을 버리고 바로 소탕(WaveCleared → 쉬는 시간)으로 넘어간다.
         /// 필드에 남은 적 처리는 호출자 몫(EnemySpawner가 같이 처치한다). 보스 웨이브가 아니거나 쉬는 시간·라운드 밖이면 아무것도 하지 않는다
-        /// (시간 초과로 다음 웨이브에 넘어간 뒤 지난 웨이브 보스를 잡은 경우 등).
+        /// (보스 웨이브는 시간 초과가 없어(10/30) 지난 웨이브 보스를 잡는 경우는 생기지 않는다).
         /// </summary>
         /// <returns>소탕으로 넘어갔으면 true</returns>
         /// <exception cref="ArgumentNullException">output이 null</exception>

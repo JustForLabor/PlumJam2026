@@ -33,6 +33,8 @@ namespace Game.Enemies.Tests
             Assert.That(s.Wave, Is.EqualTo(10)); Assert.That(s.IsBossWave, Is.True); Assert.That(s.Elapsed, Is.EqualTo(270d));
             o.Clear(); s.Tick(30f, o);
             Assert.That(o.FindAll(e => e.Kind == WaveEventKind.Spawn && !e.IsBoss && e.Wave == 10).Count, Is.EqualTo(15), "보스 웨이브도 일반 15(보스는 추가)");
+            Assert.That(s.Wave, Is.EqualTo(10), "10/30: 보스 웨이브는 시간 초과 없음");
+            s.BossDefeated(o); s.Tick(3f, o);
             Assert.That(s.Wave, Is.EqualTo(11));
         }
 
@@ -52,9 +54,9 @@ namespace Game.Enemies.Tests
         [Test] public void FixedCount10_BossWave_IsTenNormalsPlusOneBoss()
         {
             // 10/4 기본(WaveDefault): 적 수 10 고정(CountStep 0), HP ×1.25, 보스 웨이브 = 일반 10 + 보스 1(HP = 일반 HP × 5).
-            var s = new WaveSchedule(WaveRulesTests.Rules(growth: 0.25f, step: 0), 0.08f, new[] { 1 }, new Random(7));
+            var s = new WaveSchedule(WaveRulesTests.Rules(growth: 0.25f, step: 0), 0.08f, new[] { 1 }, new Random(7), 0f);
             var o = new List<WaveEvent>(); s.Start(o);
-            for (int i = 0; i < 1200; i++) s.Tick(0.5f, o); // 600초 = 20웨이브 끝(21웨이브 시작 포함)
+            for (int i = 0; i < 1200; i++) TickBeatingBossAtWaveEnd(s, 0.5f, o); // 600초 = 20웨이브 끝(보스는 30초에 처치)
             for (int wave = 1; wave <= 20; wave++)
             {
                 var spawns = o.FindAll(e => e.Wave == wave && e.Kind == WaveEventKind.Spawn);
@@ -120,16 +122,45 @@ namespace Game.Enemies.Tests
             AssertStarted(o[o.Count - 2], 10, true, 270d);
             AssertBoss(o[o.Count - 1], 10, 63, 270d); // HP 9 × 배율 7(floor(15 × 0.5))
             o.Clear(); s.Tick(30f, o);
-            Assert.That(o.Count, Is.EqualTo(15 + 2), "일반 15(보스 추가라 줄지 않음) + 11웨이브 시작·첫 스폰");
+            Assert.That(o.Count, Is.EqualTo(15), "일반 15(보스 추가라 줄지 않음). 10/30: 30초가 지나도 11웨이브로 넘어가지 않음");
             for (int i = 1; i <= 15; i++) AssertNormal(o[i - 1], 10, 9, 270d + i * 30d / 16);
-            AssertStarted(o[15], 11, false, 300d);
-            Assert.That(s.IsBossWave, Is.False);
+            Assert.That(s.Wave, Is.EqualTo(10)); Assert.That(s.IsBossWave, Is.True);
+        }
+
+        [Test] public void BossWave_PastWaveSeconds_StaysWithoutExtraSpawns()
+        {
+            // 10/30: 보스를 잡을 때까지 웨이브가 끝나지 않고, 예정된 일반 적 뒤로는 더 나오지 않는다.
+            var s = Make(); var o = new List<WaveEvent>(); s.Start(o, 10);
+            s.Tick(30f, o); o.Clear();
+            s.Tick(300f, o);
+            Assert.That(o, Is.Empty);
+            Assert.That(s.Wave, Is.EqualTo(10)); Assert.That(s.AllSpawned, Is.True);
+            Assert.That(s.WaveClock, Is.EqualTo(330d).Within(1e-9));
+        }
+
+        [Test] public void BossWave_FieldEmptyAfterAllSpawned_DoesNotSweep()
+        {
+            // 10/30: 보스 웨이브는 소탕으로 끝나지 않는다(보스 처치만).
+            var s = Make(); var o = new List<WaveEvent>(); s.Start(o, 10);
+            s.Tick(30f, true, false, o); o.Clear();
+            s.Tick(5f, true, false, o);
+            Assert.That(o, Is.Empty);
+            Assert.That(s.IsIntermission, Is.False); Assert.That(s.Wave, Is.EqualTo(10));
+        }
+
+        [Test] public void NormalWave_StillTimesOutAndSweeps()
+        {
+            var s = Make(); var o = new List<WaveEvent>(); s.Start(o, 9);
+            s.Tick(30f, o);
+            Assert.That(s.Wave, Is.EqualTo(10), "일반 웨이브는 30초면 다음 웨이브");
+            var t = Make(); var p = new List<WaveEvent>(); t.Start(p, 9);
+            t.Tick(29.9f, p); p.Clear(); t.Tick(0.01f, true, false, p);
+            Assert.That(p[0].Kind, Is.EqualTo(WaveEventKind.WaveCleared), "일반 웨이브는 소탕도 그대로");
         }
 
         [Test] public void BossWave20_BossThenTwentyFiveNormals()
         {
-            var s = Make(); var o = new List<WaveEvent>(); s.Start(o);
-            s.Tick(570f, o);
+            var s = Make(); var o = new List<WaveEvent>(); s.Start(o, 20);
             AssertStarted(o[o.Count - 2], 20, true, 570d);
             AssertBoss(o[o.Count - 1], 20, 288, 570d); // HP 24 × 배율 12(floor(25 × 0.5))
             o.Clear(); s.Tick(29.5f, o);
@@ -139,8 +170,9 @@ namespace Game.Enemies.Tests
 
         [Test] public void EveryWave_OneStartAndExpectedSpawns_For60Waves()
         {
-            var s = Make(); var o = new List<WaveEvent>(); s.Start(o);
-            for (int i = 0; i < 3600; i++) s.Tick(0.5f, o); // 1800초 = 60웨이브 끝(61웨이브 시작 포함)
+            // 보스는 웨이브 시계 30초에 처치하고 쉬는 시간 0이면 웨이브 경계가 시간 초과와 같아진다(10/30 보스 웨이브는 시간 초과 없음).
+            var s = new WaveSchedule(WaveRulesTests.Rules(), 0.08f, new[] { 4 }, new Random(123), 0f); var o = new List<WaveEvent>(); s.Start(o);
+            for (int i = 0; i < 3600; i++) TickBeatingBossAtWaveEnd(s, 0.5f, o); // 1800초 = 60웨이브 끝(61웨이브 시작 포함)
             var rules = s.Rules;
             for (int wave = 1; wave <= 60; wave++)
             {
@@ -179,8 +211,11 @@ namespace Game.Enemies.Tests
             int bossStart = o.FindIndex(e => e.Kind == WaveEventKind.WaveStarted && e.Wave == 10);
             Assert.That(o[bossStart].IsBoss, Is.True);
             Assert.That(o[bossStart + 1].IsBoss && o[bossStart + 1].Kind == WaveEventKind.Spawn, Is.True, "보스가 웨이브 시작 바로 다음");
-            Assert.That(o[bossStart + 17].Kind, Is.EqualTo(WaveEventKind.WaveStarted), "보스 + 일반 15 뒤 11웨이브 시작");
-            Assert.That(o[bossStart + 17].Wave, Is.EqualTo(11));
+            Assert.That(o.Count, Is.EqualTo(bossStart + 17), "보스 + 일반 15에서 멈춤(10/30: 보스 웨이브는 시간 초과 없음)");
+            Assert.That(s.Wave, Is.EqualTo(10));
+            s.BossDefeated(o); s.Tick(3f, o);
+            Assert.That(o[bossStart + 17].Kind, Is.EqualTo(WaveEventKind.WaveCleared), "보스 처치 뒤 소탕");
+            Assert.That(o.FindLast(e => e.Kind == WaveEventKind.WaveStarted).Wave, Is.EqualTo(11));
             for (int i = 1; i < o.Count; i++)
             {
                 Assert.That(o[i].Seconds, Is.GreaterThanOrEqualTo(o[i - 1].Seconds));
@@ -190,7 +225,8 @@ namespace Game.Enemies.Tests
 
         [Test] public void AfterAnyTick_WaveMatchesRules_AndNothingIsEarly()
         {
-            var s = Make(); var o = new List<WaveEvent>(); s.Start(o);
+            // 시간 초과 경계 검사라 보스 없는 규칙으로 본다(10/30: 보스 웨이브는 시간으로 끝나지 않음).
+            var s = new WaveSchedule(WaveRulesTests.Rules(bossEvery: 0), 0.08f, new[] { 4 }, new Random(123)); var o = new List<WaveEvent>(); s.Start(o);
             var dts = new Random(7);
             for (int i = 0; i < 3000; i++)
             {
@@ -308,6 +344,13 @@ namespace Game.Enemies.Tests
 
         private static WaveSchedule Make(int[] hps = null, int seed = 123)
             => new WaveSchedule(WaveRulesTests.Rules(), 0.08f, hps ?? new[] { 4 }, new Random(seed));
+
+        // 여러 웨이브를 지나는 테스트용: 보스 웨이브는 웨이브 시계가 WaveSeconds가 되는 순간 보스를 처치한다(10/30 보스 웨이브는 시간 초과 없음).
+        private static void TickBeatingBossAtWaveEnd(WaveSchedule s, float dt, List<WaveEvent> o)
+        {
+            s.Tick(dt, o);
+            if (s.IsBossWave && !s.IsIntermission && s.WaveClock >= s.Rules.WaveSeconds) s.BossDefeated(o);
+        }
 
         private static bool Same(WaveEvent a, WaveEvent b) => a.Kind == b.Kind && a.Wave == b.Wave && a.IsBoss == b.IsBoss &&
             a.TypeIndex == b.TypeIndex && a.X01 == b.X01 && a.Hp == b.Hp && a.Seconds == b.Seconds;

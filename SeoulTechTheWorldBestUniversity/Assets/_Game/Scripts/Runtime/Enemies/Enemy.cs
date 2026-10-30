@@ -80,7 +80,7 @@ namespace Game.Enemies
             transform.position = new Vector3(bounds.xMin + normalizedX * bounds.width,
                 FallRule.ToWorldY(progress, spawnY, field.DefenseLineY), Position.z);
             if (!contactRule.HasReached(Position.y, visual.bounds.extents.y, field.DefenseLineY)) return;
-            IsAlive = false; int damage = Data.LineDamage;
+            IsAlive = false; int damage = LineDamageRule.For(IsBoss, Data.LineDamage);   // 보스는 즉사(10/30)
             NotifyExit(EnemyExit.ReachedLine); EventManager.RaiseEnemyReachedLine(damage); FinishExit();
         }
         public void Despawn()

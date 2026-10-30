@@ -14,7 +14,7 @@ namespace Game.Core
         public static event Action<Vector3, int, bool> EnemyKilled;
         public static void RaiseEnemyKilled(Vector3 position, int reward, bool isBoss) => Invoke(EnemyKilled, position, reward, isBoss);
 
-        /// <summary>적이 방어선에 도달. damage = 플레이어 피해.</summary>
+        /// <summary>적이 방어선에 도달. damage = 플레이어 피해(보스는 LineDamageRule.Lethal = int.MaxValue, 즉사). 크기를 연출 배율로 쓰지 말 것.</summary>
         public static event Action<int> EnemyReachedLine;
         public static void RaiseEnemyReachedLine(int damage) => Invoke(EnemyReachedLine, damage);
 

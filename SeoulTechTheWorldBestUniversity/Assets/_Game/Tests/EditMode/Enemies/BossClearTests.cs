@@ -58,13 +58,16 @@ namespace Game.Enemies.Tests
         }
 
         [Test]
-        public void BossDefeated_AfterTimeoutIntoNextWave_DoesNothing()
+        public void BossDefeated_AfterWaveSeconds_StillClearsBossWave()
         {
+            // 10/30: 보스 웨이브는 시간 초과가 없어 30초가 지나도 보스를 잡으면 그 웨이브가 끝난다.
             var s = Make(); var o = new List<WaveEvent>(); s.Start(o, 10);
-            s.Tick(30f, false, false, o);   // 시간 초과로 11웨이브
-            Assert.That(s.Wave, Is.EqualTo(11));
+            s.Tick(45f, false, false, o);
+            Assert.That(s.Wave, Is.EqualTo(10));
             o.Clear();
-            Assert.That(s.BossDefeated(o), Is.False);
+            Assert.That(s.BossDefeated(o), Is.True);
+            Assert.That(o[0].Kind, Is.EqualTo(WaveEventKind.WaveCleared));
+            Assert.That(o[0].Wave, Is.EqualTo(10));
         }
 
         [Test]
