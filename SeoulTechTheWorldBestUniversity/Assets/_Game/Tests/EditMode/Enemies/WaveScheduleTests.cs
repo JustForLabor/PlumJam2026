@@ -148,6 +148,18 @@ namespace Game.Enemies.Tests
             Assert.That(s.IsIntermission, Is.False); Assert.That(s.Wave, Is.EqualTo(10));
         }
 
+        [Test] public void BossWave_DefeatedAfterWaveSeconds_StillClears()
+        {
+            // 10/30: 시간 초과가 없으므로 30초가 지나도 보스를 잡으면 그 웨이브가 끝난다.
+            var s = Make(); var o = new List<WaveEvent>(); s.Start(o, 10);
+            s.Tick(45f, false, false, o);
+            Assert.That(s.Wave, Is.EqualTo(10));
+            o.Clear();
+            Assert.That(s.BossDefeated(o), Is.True);
+            Assert.That(o[0].Kind, Is.EqualTo(WaveEventKind.WaveCleared));
+            Assert.That(o[0].Wave, Is.EqualTo(10));
+        }
+
         [Test] public void NormalWave_StillTimesOutAndSweeps()
         {
             var s = Make(); var o = new List<WaveEvent>(); s.Start(o, 9);
