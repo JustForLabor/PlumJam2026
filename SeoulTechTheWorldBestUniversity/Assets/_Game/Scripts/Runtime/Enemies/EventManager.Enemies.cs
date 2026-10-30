@@ -30,6 +30,14 @@ namespace Game.Core
         public static event Action<int, bool, float> WaveCleared;
         public static void RaiseWaveCleared(int clearedWave, bool nextIsBoss, float intermissionSeconds) => Invoke(WaveCleared, clearedWave, nextIsBoss, intermissionSeconds);
 
+        /// <summary>
+        /// 보스 클리어(10/29 피드백): 보스 웨이브에서 보스를 처치해 남은 적을 같이 처치하고 웨이브를 끝냄. (보스 웨이브 번호).
+        /// 순서: (보스 EnemyKilled) → 다음 프레임 남은 적 EnemyHit·EnemyKilled → BossCleared → WaveCleared(같은 웨이브) → …
+        /// 발행은 EnemySpawner만. 연출(셰이크·히트스톱·플래시)은 Feedback, 'BOSS CLEAR!' 배너는 UI가 구독.
+        /// </summary>
+        public static event Action<int> BossCleared;
+        public static void RaiseBossCleared(int wave) => Invoke(BossCleared, wave);
+
         /// <summary>쉬는 시간 카운트다운(10/5 T44). (다음 웨이브, 보스인가, 남은 초(올림)). 소탕 순간에는 내지 않는다(3초면 2·1).</summary>
         public static event Action<int, bool, int> WaveCountdown;
         public static void RaiseWaveCountdown(int nextWave, bool nextIsBoss, int secondsLeft) => Invoke(WaveCountdown, nextWave, nextIsBoss, secondsLeft);
@@ -54,6 +62,7 @@ namespace Game.Core
             EnemyReachedLine = null;
             WaveStarted = null;
             WaveCleared = null;
+            BossCleared = null;
             WaveCountdown = null;
             FastSpawnChanged = null;
             HealthChanged = null;
