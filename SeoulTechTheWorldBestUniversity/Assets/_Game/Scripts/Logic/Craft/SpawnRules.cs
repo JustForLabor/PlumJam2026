@@ -59,6 +59,28 @@ namespace Game.Craft
             return copy;
         }
 
+        /// <summary>
+        /// Levels의 레벨마다 bonus를 더한 복사본(가중치는 그대로). 세이브포인트 시작 판의 새 블록(10/30).
+        /// maxLevel이 0보다 크면 그 레벨에서 멈춘다. bonus 0이면 그냥 복사본.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">bonus·maxLevel이 음수</exception>
+        /// <exception cref="ArgumentException">Levels가 null</exception>
+        public SpawnRules WithLevelBonus(int bonus, int maxLevel)
+        {
+            if (bonus < 0) throw new ArgumentOutOfRangeException(nameof(bonus), bonus, "레벨 보너스는 0 이상이어야 합니다.");
+            if (maxLevel < 0) throw new ArgumentOutOfRangeException(nameof(maxLevel), maxLevel, "0(상한 없음) 이상이어야 합니다.");
+            if (Levels == null) throw new ArgumentException("Levels가 비어 있습니다.", nameof(Levels));
+
+            SpawnRules copy = Clone();
+            for (int i = 0; i < copy.Levels.Length; i++)
+            {
+                long level = (long)copy.Levels[i].Level + bonus;
+                if (maxLevel > 0) level = Math.Min(level, Math.Max(maxLevel, copy.Levels[i].Level));
+                copy.Levels[i] = new WeightedLevel((int)Math.Min(level, int.MaxValue), copy.Levels[i].Weight);
+            }
+            return copy;
+        }
+
         /// <param name="maxLevel">판의 최고 레벨. 0이면 레벨 상한 검사를 하지 않는다.</param>
         /// <exception cref="ArgumentException">음수, 가중치 합 0, 레벨이 maxLevel 초과 등</exception>
         public void Validate(int maxLevel)

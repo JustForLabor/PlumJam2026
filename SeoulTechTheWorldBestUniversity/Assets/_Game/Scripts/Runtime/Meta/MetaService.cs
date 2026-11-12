@@ -5,9 +5,12 @@ using UnityEngine;
 
 namespace Game.Meta
 {
-    /// <summary>적 처치로만 재화를 적립한다. 구매·안내 확인은 즉시, 라운드 종료·메뉴·앱 중단은 저장 시점이다.</summary>
+    /// <summary>
+    /// 적 처치로만 재화를 적립한다. 구매·안내 확인·시작 웨이브 선택은 즉시, 라운드 종료·메뉴·앱 중단은 저장 시점이다.
+    /// 세이브포인트(10/29): WaveStarted로 세이브포인트 웨이브(11·21…)가 시작되면 해금하고, 메뉴에서 고른 시작 웨이브를 IStartWaveSource로 알려 준다.
+    /// </summary>
     [DefaultExecutionOrder(-150)]
-    public sealed class MetaService : MonoBehaviour, IUpgradeQuery, Game.UI.ITutorialGate
+    public sealed class MetaService : MonoBehaviour, IUpgradeQuery, IStartWaveSource, Game.UI.ITutorialGate
     {
         [SerializeField] private MetaConfig config;
         private MetaRules rules;
@@ -49,6 +52,26 @@ namespace Game.Meta
             return EnsureInitialized() && progress.TryGetNextCost(id, out cost);
         }
         public bool CanPurchase(UpgradeId id) => TryGetNextCost(id, out int cost) && Currency >= cost;
+        /// <summary>해금한 가장 높은 시작 웨이브(1 = 세이브포인트 없음).</summary>
+        public int UnlockedStartWave => EnsureInitialized() ? progress.UnlockedStartWave : 1;
+        public int SelectedStartWave => EnsureInitialized() ? progress.SelectedStartWave : 1;
+        public int CheckpointEvery => EnsureInitialized() ? rules.CheckpointEvery : MetaRules.DefaultCheckpointEvery;
+        /// <summary>고른 시작 웨이브에서 처음 놓이는 블록 레벨(StartWaveRules.StartBlockLevel). 1 = 보통 시작.</summary>
+        public int StartBlockLevel => EnsureInitialized()
+            ? StartWaveRules.StartBlockLevel(progress.SelectedStartWave, rules.CheckpointEvery, config.StartBlockLevelsPerCheckpoint)
+            : 1;
+        /// <summary>고른 시작 웨이브에서 그 판 동안 새 블록 레벨에 더할 값(StartWaveRules.SpawnLevelBonus). 0 = 보통.</summary>
+        public int SpawnLevelBonus => EnsureInitialized()
+            ? StartWaveRules.SpawnLevelBonus(progress.SelectedStartWave, rules.CheckpointEvery, config.SpawnLevelsPerCheckpoint)
+            : 0;
+        /// <summary>시작 웨이브를 고르고 바로 저장한다(메뉴 선택기).</summary>
+        /// <exception cref="ArgumentOutOfRangeException">wave가 해금한 세이브포인트가 아님</exception>
+        public void SelectStartWave(int wave)
+        {
+            if (!EnsureInitialized() || wave == progress.SelectedStartWave) return;
+            progress.SelectStartWave(wave);
+            SaveNow();
+        }
         public bool TryPurchase(UpgradeId id, out PurchaseFailure failure)
         {
             failure = PurchaseFailure.UnknownUpgrade;
@@ -77,6 +100,7 @@ namespace Game.Meta
             EventManager.RoundStarted += OnRoundStarted;
             EventManager.RoundEnded += OnRoundEnded;
             EventManager.StateChanged += OnStateChanged;
+            EventManager.WaveStarted += OnWaveStarted;
         }
         private void OnDisable()
         {
@@ -84,6 +108,13 @@ namespace Game.Meta
             EventManager.RoundStarted -= OnRoundStarted;
             EventManager.RoundEnded -= OnRoundEnded;
             EventManager.StateChanged -= OnStateChanged;
+            EventManager.WaveStarted -= OnWaveStarted;
+        }
+        // 세이브포인트 해금은 저장 표시만 하고, 저장은 라운드 종료·메뉴·앱 중단 때 한다(재화와 같음).
+        private void OnWaveStarted(int wave, bool isBoss)
+        {
+            if (wave < 1) { Debug.LogWarning($"[Meta] WaveStarted의 웨이브가 {wave}입니다. EnemySpawner를 확인하세요.", this); return; }
+            progress.OnWaveStarted(wave);
         }
         private void OnDestroy()
         {

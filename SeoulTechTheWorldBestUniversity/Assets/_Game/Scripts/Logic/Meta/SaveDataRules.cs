@@ -14,6 +14,11 @@ namespace Game.Meta
             if (data == null || rules == null) throw new ArgumentException("저장 데이터와 메타 규칙이 필요합니다.");
             int fixes = 0;
             if (data.Currency < 0) { data.Currency = 0; fixes++; }
+            // 세이브포인트(10/29): 예전 저장은 0으로 읽힌다. 고른 웨이브는 해금한 웨이브 이하·세이브포인트 위치여야 한다.
+            if (data.UnlockedStartWave < 1 || !StartWaveRules.IsOption(data.UnlockedStartWave, data.UnlockedStartWave, rules.CheckpointEvery))
+            { data.UnlockedStartWave = 1; fixes++; }
+            if (!StartWaveRules.IsOption(data.SelectedStartWave, data.UnlockedStartWave, rules.CheckpointEvery))
+            { data.SelectedStartWave = 1; fixes++; }
             if (data.Upgrades == null) { data.Upgrades = new List<UpgradeEntry>(); return fixes + 1; }
             var clean = new List<UpgradeEntry>();
             var byId = new Dictionary<UpgradeId, UpgradeEntry>();

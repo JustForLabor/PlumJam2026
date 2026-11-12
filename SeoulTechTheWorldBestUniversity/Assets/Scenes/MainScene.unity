@@ -443,6 +443,10 @@ PrefabInstance:
       propertyPath: powerFormula.target
       value: 
       objectReference: {fileID: 484181233}
+    - target: {fileID: 1642847884007617973, guid: c74197dfe439dc44fa2271580463b641, type: 3}
+      propertyPath: startWaveSource.target
+      value: 
+      objectReference: {fileID: 388829131}
     - target: {fileID: 2713568462366114686, guid: c74197dfe439dc44fa2271580463b641, type: 3}
       propertyPath: worldCamera
       value: 
@@ -686,6 +690,10 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3799384872703501261, guid: 460ef9a04681a824ca6466fb2aae2c86, type: 3}
+      propertyPath: service
+      value: 
+      objectReference: {fileID: 388829131}
     - target: {fileID: 4614350702279475156, guid: 460ef9a04681a824ca6466fb2aae2c86, type: 3}
       propertyPath: powerFormula.target
       value: 
@@ -960,6 +968,8 @@ MonoBehaviour:
   seed: 0
   contactRule: {fileID: 11400000, guid: 5f25fc79b41eeda45ac536d266c15146, type: 2}
   spawnOffsetRatio: 0.08
+  startWaveSource:
+    target: {fileID: 388829131}
 --- !u!114 &997172407
 MonoBehaviour:
   m_ObjectHideFlags: 0
