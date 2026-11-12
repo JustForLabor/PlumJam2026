@@ -28,6 +28,7 @@ namespace Game.Feedback
         [Min(0f)] [SerializeField] private float traumaDecayPerSec = 1.6f;
 
         private TraumaShake _shake;
+        private readonly RecoilKick _kick = new RecoilKick();   // 큰 한 발 반동(10/29). 노이즈 셰이크에 더한다
         private FeedbackSettings _settings;
         private Vector3 _restPosition;
         private bool _offsetApplied;
@@ -67,12 +68,25 @@ namespace Game.Feedback
             _shake.Add(amount);
         }
 
-        /// <summary>trauma를 0으로 하고 카메라를 즉시 정확한 기준 위치로 되돌린다(일시정지·메뉴·라운드 시작용).</summary>
+        /// <summary>
+        /// 반동(10/29: 큰 한 발). 카메라를 (dirX, dirY) 방향으로 amplitude(월드 유닛)만큼 밀었다가 seconds 동안 돌아온다(RecoilKick).
+        /// 노이즈 셰이크와 더해지므로 amplitude + 셰이크 최대 이동이 Layout 배경 여유(0.45유닛)를 넘지 않게 둔다.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">amplitude·seconds·방향이 잘못됨(RecoilKick.Kick)</exception>
+        /// <exception cref="InvalidOperationException">Awake 전</exception>
+        public void Kick(float dirX, float dirY, float amplitude, float seconds)
+        {
+            RequireInitialized();
+            _kick.Kick(dirX, dirY, amplitude, seconds);
+        }
+
+        /// <summary>trauma·반동을 0으로 하고 카메라를 즉시 정확한 기준 위치로 되돌린다(일시정지·메뉴·라운드 시작용).</summary>
         /// <exception cref="InvalidOperationException">Awake 전</exception>
         public void Clear()
         {
             RequireInitialized();
             _shake.Clear();
+            _kick.Clear();
             RestorePosition();
         }
 
@@ -86,12 +100,14 @@ namespace Game.Feedback
         {
             // 꺼져 있는 동안 쌓인 trauma가 다시 켜는 순간 튀지 않게 버린다(위치는 OnDisable에서 이미 원위치).
             _shake.Clear();
+            _kick.Clear();
         }
 
         private void OnDisable()
         {
             // 흔들리던 중에 꺼져도 카메라가 어긋난 채 남지 않게 한다.
             _shake.Clear();
+            _kick.Clear();
             RestorePosition();
         }
 
@@ -102,18 +118,23 @@ namespace Game.Feedback
             bool bound = _settings != null;
             _shake.DecayPerSecond = bound ? _settings.TraumaDecayPerSec : traumaDecayPerSec;
             _shake.Tick(Time.unscaledDeltaTime);
-            if (_shake.Trauma <= 0f)
+            _kick.Tick(Time.unscaledDeltaTime);
+            if (_shake.Trauma <= 0f && !_kick.IsActive)
             {
                 if (_offsetApplied)
                     RestorePosition();
                 return;
             }
 
-            // 세기 배율은 trauma가 아니라 최대 이동에 곱한다(trauma² 곡선과 1 클램프는 그대로).
-            float t = _shake.NoiseTime * (bound ? _settings.ShakeFrequency : shakeFrequency);
-            float maxOffset = bound ? _settings.ShakeMaxOffset * _settings.ShakeIntensity : shakeMaxOffset * shakeIntensity;
-            float x = _shake.Offset(SampleNoise(NoiseRowX, t), maxOffset);
-            float y = _shake.Offset(SampleNoise(NoiseRowY, t), maxOffset);
+            // 세기 배율은 trauma가 아니라 최대 이동에 곱한다(trauma² 곡선과 1 클램프는 그대로). 반동은 세기 배율과 무관하게 더한다.
+            float x = _kick.OffsetX, y = _kick.OffsetY;
+            if (_shake.Trauma > 0f)
+            {
+                float t = _shake.NoiseTime * (bound ? _settings.ShakeFrequency : shakeFrequency);
+                float maxOffset = bound ? _settings.ShakeMaxOffset * _settings.ShakeIntensity : shakeMaxOffset * shakeIntensity;
+                x += _shake.Offset(SampleNoise(NoiseRowX, t), maxOffset);
+                y += _shake.Offset(SampleNoise(NoiseRowY, t), maxOffset);
+            }
             transform.localPosition = new Vector3(_restPosition.x + x, _restPosition.y + y, _restPosition.z);
             _offsetApplied = true;
         }

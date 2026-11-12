@@ -33,9 +33,25 @@ namespace Game.Core
         public static event Action<int> MissileQueueChanged;
         public static void RaiseMissileQueueChanged(int waiting) => Invoke(MissileQueueChanged, waiting);
 
+        /// <summary>
+        /// 패배 연출(10/29 피드백) 중 포대가 조각나는 순간. 발행은 TurretDefeatEffect만. position = 포대 위치.
+        /// 소리·셰이크는 Feedback(B)이 구독.
+        /// </summary>
+        public static event Action<Vector3> DefeatShattered;
+        public static void RaiseDefeatShattered(Vector3 position) => Invoke(DefeatShattered, position);
+
+        /// <summary>
+        /// 패배 연출이 끝남(GameOver 상태에서 1번). 발행은 TurretDefeatEffect만. UIScreenRouter가 이때 결과 화면을 띄운다
+        /// (연출이 없는 씬을 위해 라우터에는 대기 상한이 있다).
+        /// </summary>
+        public static event Action DefeatPresentationFinished;
+        public static void RaiseDefeatPresentationFinished() => Invoke(DefeatPresentationFinished);
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetCombat()
         {
+            DefeatShattered = null;
+            DefeatPresentationFinished = null;
             FireNowAvailabilityChanged = null;
             Fired = null;
             CriticalHit = null;

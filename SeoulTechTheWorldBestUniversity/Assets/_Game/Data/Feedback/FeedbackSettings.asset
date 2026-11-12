@@ -39,6 +39,21 @@ MonoBehaviour:
   lineHitTrauma: 0.45
   bossWarningTrauma: 0.3
   bigMergeTrauma: 0.08
+  hitTraumaPerDoubling: 0.03
+  hitTraumaMax: 0.4
+  bigShotLevel: 6
+  bigShotTrauma: 0.7
+  bigShotHitStop: 0.12
+  bigShotKick: 0.25
+  bigShotKickSeconds: 0.15
+  bossClearTrauma: 1
+  bossClearKick: 0.3
+  bossClearKickSeconds: 0.3
+  bossClearHitStop: 0.25
+  bossClearFlashAlpha: 0.5
+  bossClearFlashSeconds: 0.35
+  bigShotFlashAlpha: 0.35
+  bigShotFlashSeconds: 0.18
   wiggleAmplitude: 0.12
   wiggleDuration: 0.25
   wiggleCycles: 3

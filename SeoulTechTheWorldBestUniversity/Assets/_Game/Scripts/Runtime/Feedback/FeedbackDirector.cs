@@ -120,6 +120,8 @@ namespace Game.Feedback
             EventManager.WaveCountdown += OnWaveCountdown;
             EventManager.RoundStarted += OnRoundStarted;
             EventManager.StateChanged += OnStateChanged;
+            EventManager.DefeatShattered += OnDefeatShattered;
+            EventManager.BossCleared += OnBossCleared;
         }
 
         private void OnDisable()
@@ -137,6 +139,8 @@ namespace Game.Feedback
             EventManager.WaveCountdown -= OnWaveCountdown;
             EventManager.RoundStarted -= OnRoundStarted;
             EventManager.StateChanged -= OnStateChanged;
+            EventManager.DefeatShattered -= OnDefeatShattered;
+            EventManager.BossCleared -= OnBossCleared;
             // 꺼진 동안 LateUpdate가 돌지 않으므로, 다시 켰을 때 밀린 머지음이 한꺼번에 나지 않게 버린다.
             ClearMergeChannel();
         }
@@ -184,6 +188,15 @@ namespace Game.Feedback
             // 피치 = 1 + firePitchPerLevel × (level − 1), 레벨 상한이 없어 하한에서 멈춘다.
             float pitch = 1f + _settings.FirePitchPerLevel * (level - 1);
             Play(SfxId.Fire, 1f, Mathf.Max(_settings.FireMinPitch, pitch));
+            // 큰 한 발(10/29 피드백): 반동·셰이크·히트스톱. 화면 플래시는 UIRoot의 ScreenFlash가 같은 Fired로 낸다.
+            // 노이즈 셰이크만으로는 공통 최대 이동(0.3) 때문에 몇 px밖에 안 움직여, 위로 쏜 반동으로 카메라를 위로 밀어 화면이 아래로 튀게 한다.
+            if (level >= _settings.BigShotLevel)
+            {
+                if (_settings.CameraShakeEnabled && cameraShake != null && _settings.BigShotKick > 0f)
+                    cameraShake.Kick(0f, 1f, _settings.BigShotKick, _settings.BigShotKickSeconds);
+                AddTrauma(_settings.BigShotTrauma);
+                RequestHitStop(_settings.BigShotHitStop);
+            }
         }
 
         private void OnMisfired()
@@ -200,6 +213,8 @@ namespace Game.Feedback
             if (!killingBlow)
                 Play(SfxId.Hit);
             ShowDamagePopup(position, damage, killingBlow);
+            // 피해에 비례한 셰이크(10/29 피드백). 처치 타격도 더해지고, 처치 셰이크(killTrauma)는 EnemyKilled에서 따로 더한다.
+            AddTrauma(ImpactMath.HitTrauma(damage, _settings.HitTraumaPerDoubling, _settings.HitTraumaMax));
         }
 
         // 치명타(#45): 발사 때 포대 대기 위치에서 발행. 높인 Hit 소리 + 작은 셰이크 + 포대 위 "CRIT" 숫자.
@@ -213,6 +228,24 @@ namespace Game.Feedback
         }
 
         // 일반 처치는 연타라 셰이크를 작게, 히트스톱은 기본 끔(killHitStop 0). reward는 쓰지 않는다.
+        // 패배 연출에서 포대가 깨지는 순간(10/29 피드백). 보스 처치처럼 크게: 소리·셰이크·반동(히트스톱은 GameOver라 timeScale 1 유지).
+        private void OnDefeatShattered(Vector3 position)
+        {
+            Play(SfxId.BossKill);
+            AddTrauma(_settings.BossKillTrauma);
+            if (_settings.CameraShakeEnabled && cameraShake != null && _settings.BigShotKick > 0f)
+                cameraShake.Kick(0f, -1f, _settings.BigShotKick, _settings.BigShotKickSeconds);
+        }
+
+        // 보스 클리어(10/29 피드백): 최대 셰이크 + 위로 반동(화면이 아래로 쿵) + 긴 히트스톱. 화면 플래시는 ScreenFlash, 배너는 UI.
+        private void OnBossCleared(int wave)
+        {
+            if (_settings.CameraShakeEnabled && cameraShake != null && _settings.BossClearKick > 0f)
+                cameraShake.Kick(0f, 1f, _settings.BossClearKick, _settings.BossClearKickSeconds);
+            AddTrauma(_settings.BossClearTrauma);
+            RequestHitStop(_settings.BossClearHitStop);
+        }
+
         private void OnEnemyKilled(Vector3 position, int reward, bool isBoss)
         {
             Play(isBoss ? SfxId.BossKill : SfxId.EnemyKill);
@@ -430,6 +463,17 @@ namespace Game.Feedback
             RequireNonNegative(_settings.BossWarningTrauma, "bossWarningTrauma");
             RequireNonNegative(_settings.BigMergeTrauma, "bigMergeTrauma");
             RequireNonNegative(_settings.CritTrauma, "critTrauma");
+            RequireNonNegative(_settings.BigShotTrauma, "bigShotTrauma");
+            RequireNonNegative(_settings.BigShotKick, "bigShotKick");
+            RequireNonNegative(_settings.BossClearTrauma, "bossClearTrauma");
+            RequireNonNegative(_settings.BossClearKick, "bossClearKick");
+            RequirePositive(_settings.BossClearKickSeconds, "bossClearKickSeconds");
+            RequireHitStop(_settings.BossClearHitStop, "bossClearHitStop");
+            RequirePositive(_settings.BigShotKickSeconds, "bigShotKickSeconds");
+            // 피격 셰이크: ImpactMath.HitTrauma가 음수·NaN·무한대를 막는다(타격마다 터지기 전에 여기서).
+            ImpactMath.HitTrauma(1, _settings.HitTraumaPerDoubling, _settings.HitTraumaMax);
+            if (_settings.BigShotLevel < 1)
+                throw new ArgumentOutOfRangeException("bigShotLevel", _settings.BigShotLevel, "bigShotLevel은 1 이상이어야 합니다.");
 
             // 그리드 흔들림: Wiggle.Evaluate가 시간·왕복 횟수 0 이하를 예외로 막는다.
             RequireNonNegative(_settings.WiggleAmplitude, "wiggleAmplitude");
@@ -442,6 +486,7 @@ namespace Game.Feedback
             RequireHitStop(_settings.KillHitStop, "killHitStop");
             RequireHitStop(_settings.BossKillHitStop, "bossKillHitStop");
             RequireHitStop(_settings.LineHitStop, "lineHitStop");
+            RequireHitStop(_settings.BigShotHitStop, "bigShotHitStop");
 
             // 데미지 숫자: DamagePopupMath·DamagePopup.Show가 수명 0 이하·상승·배율 음수·NaN·무한대를 예외로 막는다(첫 타격에서 터지기 전에 여기서).
             RequireNonNegative(_settings.PopupScale, "popupScale");

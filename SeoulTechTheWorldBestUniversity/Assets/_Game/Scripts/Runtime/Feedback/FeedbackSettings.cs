@@ -74,6 +74,41 @@ namespace Game.Feedback
         [Range(0f, 1f)] [SerializeField] private float bossWarningTrauma = 0.3f;
         [Tooltip("bigMergeLevel 이상 병합. MergeBig 소리와 같은 순간에 더한다")]
         [Range(0f, 1f)] [SerializeField] private float bigMergeTrauma = 0.08f;
+        [Tooltip("적 피격 셰이크: 피해 2배마다 더하는 trauma(10/29 피드백). trauma = min(상한, 이 값 × log2(피해 + 1)). 0 = 끔")]
+        [Range(0f, 0.2f)] [SerializeField] private float hitTraumaPerDoubling = 0.03f;
+        [Tooltip("적 피격 셰이크 한 번의 trauma 상한")]
+        [Range(0f, 1f)] [SerializeField] private float hitTraumaMax = 0.4f;
+
+        [Header("큰 한 발 (10/29 피드백: 이 레벨 이상 블록 발사)")]
+        [Tooltip("이 블록 레벨 이상을 쏘면 큰 한 발 연출(셰이크·히트스톱·화면 플래시). 레벨 6 = 기본 데미지 × 32")]
+        [Min(1)] [SerializeField] private int bigShotLevel = 6;
+        [Tooltip("큰 한 발 셰이크(진폭은 trauma²: 0.7 → 최대 이동의 약 0.5배). 0.35는 최대 약 7px라 안 보여 0.7로(10/29)")]
+        [Range(0f, 1f)] [SerializeField] private float bigShotTrauma = 0.7f;
+        [Tooltip("큰 한 발 히트스톱(초, 0 = 끔). 보스 처치와 같은 0.12초(0.06초는 4프레임이라 플래시에 가려짐, 10/29)")]
+        [Min(0f)] [SerializeField] private float bigShotHitStop = 0.12f;
+        [Tooltip("큰 한 발 반동(월드 유닛, 0 = 끔): 화면이 아래로 확 밀렸다가 돌아온다. 셰이크 최대 이동(0.3)과 더해 배경 여유 0.45를 넘지 않게. 0.25 ≈ 30px(1080 너비)")]
+        [Range(0f, 0.4f)] [SerializeField] private float bigShotKick = 0.25f;
+        [Tooltip("큰 한 발 반동이 돌아오는 시간(초, unscaled)")]
+        [Min(0.01f)] [SerializeField] private float bigShotKickSeconds = 0.15f;
+        [Header("보스 클리어 (10/29 피드백: 보스 처치로 웨이브가 끝날 때)")]
+        [Tooltip("보스 클리어 셰이크(1 = 최대)")]
+        [Range(0f, 1f)] [SerializeField] private float bossClearTrauma = 1f;
+        [Tooltip("보스 클리어 반동(월드 유닛, 0 = 끔): 화면이 위로 확 밀렸다가 돌아온다. 셰이크와 더해 배경 여유 0.45 근처까지")]
+        [Range(0f, 0.4f)] [SerializeField] private float bossClearKick = 0.3f;
+        [Tooltip("보스 클리어 반동이 돌아오는 시간(초, unscaled)")]
+        [Min(0.01f)] [SerializeField] private float bossClearKickSeconds = 0.3f;
+        [Tooltip("보스 클리어 히트스톱(초, 0 = 끔). GameManager 상한 0.3초")]
+        [Min(0f)] [SerializeField] private float bossClearHitStop = 0.25f;
+        [Tooltip("보스 클리어 화면 플래시 최대 불투명도(0~1, 0 = 끔). ScreenFlash가 읽음")]
+        [Range(0f, 1f)] [SerializeField] private float bossClearFlashAlpha = 0.5f;
+        [Tooltip("보스 클리어 화면 플래시가 사라지는 시간(초, unscaled)")]
+        [Min(0.01f)] [SerializeField] private float bossClearFlashSeconds = 0.35f;
+
+        [Header("큰 한 발 화면 플래시")]
+        [Tooltip("큰 한 발 화면 플래시 최대 불투명도(0~1, 0 = 끔). ScreenFlash가 읽음")]
+        [Range(0f, 1f)] [SerializeField] private float bigShotFlashAlpha = 0.35f;
+        [Tooltip("큰 한 발 화면 플래시가 사라지는 시간(초, unscaled)")]
+        [Min(0.01f)] [SerializeField] private float bigShotFlashSeconds = 0.18f;
 
         [Header("그리드 흔들림 (불발)")]
         [Tooltip("최대 좌우 이동(월드 유닛)")]
@@ -193,6 +228,22 @@ namespace Game.Feedback
         public float LineHitTrauma => lineHitTrauma;
         public float BossWarningTrauma => bossWarningTrauma;
         public float BigMergeTrauma => bigMergeTrauma;
+        public float HitTraumaPerDoubling => hitTraumaPerDoubling;
+        public float HitTraumaMax => hitTraumaMax;
+
+        public int BigShotLevel => bigShotLevel;
+        public float BigShotTrauma => bigShotTrauma;
+        public float BigShotHitStop => bigShotHitStop;
+        public float BossClearTrauma => bossClearTrauma;
+        public float BossClearKick => bossClearKick;
+        public float BossClearKickSeconds => bossClearKickSeconds;
+        public float BossClearHitStop => bossClearHitStop;
+        public float BossClearFlashAlpha => bossClearFlashAlpha;
+        public float BossClearFlashSeconds => bossClearFlashSeconds;
+        public float BigShotKick => bigShotKick;
+        public float BigShotKickSeconds => bigShotKickSeconds;
+        public float BigShotFlashAlpha => bigShotFlashAlpha;
+        public float BigShotFlashSeconds => bigShotFlashSeconds;
 
         public float WiggleAmplitude => wiggleAmplitude;
         public float WiggleDuration => wiggleDuration;

@@ -54,6 +54,13 @@ namespace Game.Combat
         [Tooltip("선택. 효과 풀과 재생 중인 효과의 부모. 효과가 따라 움직이지 않게 움직이지 않고 스케일 1인 오브젝트에 둔다. 비우면 이 오브젝트")]
         [SerializeField] private Transform poolRoot;
 
+        [Header("피해에 따른 크기(10/29 피드백)")]
+        [Tooltip("피해가 2배가 될 때마다 피격·사망 효과 크기에 더하는 배율(0 = 항상 1배). 크기 = clamp(1 + 이 값 × log2(피해), 1, maxEffectScale)")]
+        [Min(0f)] [SerializeField] private float effectScalePerDoubling = 0.12f;
+
+        [Tooltip("피격·사망 효과 크기 상한(배, 1 이상)")]
+        [Min(1f)] [SerializeField] private float maxEffectScale = 2.2f;
+
         [Header("풀 수(10/4 A 승인)")]
         [Tooltip("피격 효과를 Awake에서 미리 만들 수(0~256, hitMaxActive 이하).")]
         [SerializeField] private int hitPrewarm = 16;
@@ -92,6 +99,7 @@ namespace Game.Combat
         private Channel discard;
         private IPlayfield field;
         private bool initialized;  // Awake 연결·풀 수 검증을 통과해 풀을 만들었는지
+        private int killingDamage; // 바로 뒤 EnemyKilled의 사망 효과 크기용(처치 타격 피해, 없으면 0)
 
         private void Awake()
         {
@@ -133,6 +141,8 @@ namespace Game.Combat
             CombatVfxRules.ClampLimits(ref bossDeathPrewarm, ref bossDeathMaxActive);
             CombatVfxRules.ClampLimits(ref muzzlePrewarm, ref muzzleMaxActive);
             CombatVfxRules.ClampLimits(ref discardPrewarm, ref discardMaxActive);
+            if (!(effectScalePerDoubling >= 0f) || float.IsInfinity(effectScalePerDoubling)) effectScalePerDoubling = 0f;
+            if (!(maxEffectScale >= 1f) || float.IsInfinity(maxEffectScale)) maxEffectScale = 1f;
         }
 
         // 풀이 만든 효과(재생 중인 것 포함)와 보관 루트를 파괴한다. 반환 훅은 부르지 않는다(ComponentPool 규약).
@@ -170,15 +180,21 @@ namespace Game.Combat
         }
 
         /// <exception cref="ArgumentOutOfRangeException">damage가 1 미만이거나 hpLeft가 0 미만(Enemies 발행 쪽 버그)</exception>
+        // 처치 타격(hpLeft = 0)은 피해만 기억해 두고, 바로 뒤 EnemyKilled가 그 크기로 사망 효과를 낸다(Enemy.ReceiveHit 발행 순서).
         private void OnEnemyHit(Vector3 position, int damage, int hpLeft)
         {
-            if (CombatVfxRules.ShowsHitEffect(damage, hpLeft)) hit.Play(position);
+            if (CombatVfxRules.ShowsHitEffect(damage, hpLeft)) hit.Play(position, ScaleFor(damage));
+            else killingDamage = damage;
         }
 
         private void OnEnemyKilled(Vector3 position, int reward, bool isBoss)
         {
-            (isBoss ? bossDeath : death).Play(position);
+            float scale = killingDamage > 0 ? ScaleFor(killingDamage) : 1f;
+            killingDamage = 0;
+            (isBoss ? bossDeath : death).Play(position, scale);
         }
+
+        private float ScaleFor(int damage) => VfxScale.For(damage, effectScalePerDoubling, maxEffectScale);
 
         // 포대 위치는 해상도·Safe Area에 따라 바뀌므로 캐시하지 않고 발사 때마다 읽는다.
         private void OnFired(int power, int level)
@@ -189,7 +205,7 @@ namespace Game.Combat
 
         private void OnMissileDiscarded(int power) => discard.Play(fire.WaitingPosition);
 
-        private void OnRoundStarted() => ReleaseAll();
+        private void OnRoundStarted() { killingDamage = 0; ReleaseAll(); }
 
         private void OnStateChanged(GameState from, GameState to)
         {
@@ -254,7 +270,7 @@ namespace Game.Combat
             /// <exception cref="InvalidOperationException">
             /// 재생 중인 효과가 풀 밖에서 파괴됨, 또는 VfxEffect.Play가 막힘(프리팹 설정 오류·초기화 실패 등)
             /// </exception>
-            public void Play(Vector3 position)
+            public void Play(Vector3 position, float scale = 1f)
             {
                 RequireNoneDestroyed();
                 // 동시 재생 상한. 설계상 제한이지 오류가 아니다: 한꺼번에 많이 맞거나 죽을 때 파티클이 쌓여
@@ -262,6 +278,8 @@ namespace Game.Combat
                 if (active.Count >= maxActive) return;
 
                 VfxEffect effect = pool.Get(position, Quaternion.identity);
+                // 크기는 꺼낼 때마다 정한다(재사용 효과에 지난 크기가 남지 않게). 프리팹 파티클의 Scaling Mode가 Hierarchy라 전체가 커진다.
+                effect.transform.localScale = new Vector3(scale, scale, scale);
                 effect.Finished += onFinished;
                 active.Add(effect);
                 try

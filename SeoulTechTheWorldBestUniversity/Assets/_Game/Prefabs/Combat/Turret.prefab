@@ -218,6 +218,7 @@ GameObject:
   m_Component:
   - component: {fileID: 3236722735028002523}
   - component: {fileID: 54902750576035750}
+  - component: {fileID: 5130387291505579525}
   m_Layer: 0
   m_Name: Turret
   m_TagString: Untagged
@@ -707,3 +708,30 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_renderer: {fileID: 1593341101644266840}
   m_maskType: 0
+--- !u!114 &5130387291505579525
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5530051292945649250}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 220f1840c65a3e34894659d3c844d2b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  pieces:
+  - {fileID: 3360630309413504524}
+  - {fileID: 7826013967001640496}
+  shakeRoot: {fileID: 2839339349586986149}
+  sortingLayer: UI
+  blackoutOrder: 100
+  pieceOrderOffset: 110
+  blackoutFadeSeconds: 0.15
+  shakeSeconds: 0.8
+  shatterSeconds: 0.6
+  holdSeconds: 0.3
+  maxShake: 0.12
+  slices: 4
+  shardDistance: 2.2
+  shardSpin: 540

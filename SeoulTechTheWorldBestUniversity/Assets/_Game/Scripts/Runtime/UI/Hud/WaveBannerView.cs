@@ -6,7 +6,7 @@ namespace Game.UI
 {
     /// <summary>
     /// 화면 중앙 웨이브 배너(10/5 T44). 표시만 하고 입력을 막지 않는다(CanvasGroup·글자 모두 레이캐스트 끔).
-    ///   WaveCleared → 'WAVE N CLEAR!' 팝 + 카운트다운 숫자(쉬는 시간 올림, 3)
+    ///   WaveCleared → 'WAVE N CLEAR!' 팝 + 카운트다운 숫자(쉬는 시간 올림, 3). 바로 앞에 같은 웨이브의 BossCleared가 왔으면 빨간 'BOSS CLEAR!'를 더 크게 팝(10/29)
     ///   WaveCountdown → 'NEXT WAVE N+1' + 숫자(2·1), 다음이 보스면 빨간 'BOSS'
     ///   WaveStarted(라운드 첫 웨이브 제외) → 'WAVE N'(보스면 빨간 'BOSS WAVE N')을 잠깐 보이고 숨김
     /// 시간은 scaled(일시정지·히트스톱 중 멈춤, 쉬는 시간과 같은 시계). RoundStarted·Menu·GameOver에서 숨긴다.
@@ -18,6 +18,10 @@ namespace Game.UI
         [SerializeField] private TMP_Text detail;
         [SerializeField] private TMP_Text countdown;
         [SerializeField] private string clearFormat = "WAVE {0} CLEAR!";
+        [Tooltip("보스 클리어(10/29: 보스 처치로 웨이브가 끝남) 글자. {0} = 웨이브")]
+        [SerializeField] private string bossClearFormat = "BOSS CLEAR!";
+        [Tooltip("보스 클리어 팝 시작 배율(일반 popScale보다 크게)")]
+        [SerializeField, Min(1f)] private float bossClearPopScale = 1.8f;
         [SerializeField] private string nextFormat = "NEXT WAVE {0}";
         [SerializeField] private string bossTag = "BOSS";
         [SerializeField] private string waveFormat = "WAVE {0}";
@@ -33,7 +37,9 @@ namespace Game.UI
         private RectTransform rect;
         private float hideIn;   // > 0이면 이 시간 뒤 숨김(웨이브 시작 배너). 0 = 계속 보임(쉬는 시간) 또는 숨김 상태
         private float popLeft;
+        private float popFrom = 1f;
         private int roundStartFrame = -1;
+        private int bossClearedWave;   // BossCleared로 받은 웨이브. 바로 뒤 같은 웨이브의 WaveCleared를 'BOSS CLEAR!'로 띄운다
 
         private void Awake()
         {
@@ -48,6 +54,7 @@ namespace Game.UI
         {
             if (!enabled) return;
             EventManager.WaveCleared += OnWaveCleared;
+            EventManager.BossCleared += OnBossCleared;
             EventManager.WaveCountdown += OnWaveCountdown;
             EventManager.WaveStarted += OnWaveStarted;
             EventManager.RoundStarted += OnRoundStarted;
@@ -57,6 +64,7 @@ namespace Game.UI
         private void OnDisable()
         {
             EventManager.WaveCleared -= OnWaveCleared;
+            EventManager.BossCleared -= OnBossCleared;
             EventManager.WaveCountdown -= OnWaveCountdown;
             EventManager.WaveStarted -= OnWaveStarted;
             EventManager.RoundStarted -= OnRoundStarted;
@@ -71,7 +79,7 @@ namespace Game.UI
             if (popLeft > 0f)
             {
                 popLeft = Mathf.Max(0f, popLeft - dt);
-                rect.localScale = Vector3.one * Mathf.Lerp(1f, popScale, popLeft / popSeconds);
+                rect.localScale = Vector3.one * Mathf.Lerp(1f, popFrom, popLeft / popSeconds);
             }
             if (hideIn > 0f)
             {
@@ -83,8 +91,17 @@ namespace Game.UI
         private void OnWaveCleared(int clearedWave, bool nextIsBoss, float intermissionSeconds)
         {
             int seconds = Mathf.CeilToInt(intermissionSeconds);
-            Show(string.Format(clearFormat, clearedWave), normalColor, "", seconds >= 1 ? seconds.ToString() : "", 0f);
+            string count = seconds >= 1 ? seconds.ToString() : "";
+            if (clearedWave == bossClearedWave)
+            {
+                bossClearedWave = 0;
+                Show(string.Format(bossClearFormat, clearedWave), bossColor, "", count, 0f, bossClearPopScale);
+                return;
+            }
+            Show(string.Format(clearFormat, clearedWave), normalColor, "", count, 0f);
         }
+
+        private void OnBossCleared(int wave) => bossClearedWave = wave;
 
         private void OnWaveCountdown(int nextWave, bool nextIsBoss, int secondsLeft)
         {
@@ -105,14 +122,18 @@ namespace Game.UI
             if (to == GameState.Menu || to == GameState.GameOver) Hide();
         }
 
-        private void Show(string titleText, Color titleColor, string detailText, string countText, float seconds)
+        private void Show(string titleText, Color titleColor, string detailText, string countText, float seconds) =>
+            Show(titleText, titleColor, detailText, countText, seconds, popScale);
+
+        private void Show(string titleText, Color titleColor, string detailText, string countText, float seconds, float fromScale)
         {
             title.SetText(titleText); title.color = titleColor;
             detail.SetText(detailText); detail.color = bossColor;
             countdown.SetText(countText);
             group.alpha = 1f;
             hideIn = seconds;
-            popLeft = popSeconds; rect.localScale = Vector3.one * popScale;
+            popFrom = fromScale;
+            popLeft = popSeconds; rect.localScale = Vector3.one * fromScale;
         }
 
         private void Hide()
