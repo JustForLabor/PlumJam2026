@@ -10,9 +10,10 @@ namespace Game.Core
     /// </summary>
     public static class StandaloneWindowSizer
     {
-        private const float HeightRatio = 0.85f;
-        private const int AspectWidth = 450;
-        private const int AspectHeight = 960;
+        // FullscreenToggle이 창으로 돌아갈 때 같은 크기를 쓴다.
+        internal const float HeightRatio = 0.85f;
+        internal const int AspectWidth = 450;
+        internal const int AspectHeight = 960;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Apply()
