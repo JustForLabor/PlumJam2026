@@ -29,7 +29,7 @@ namespace Game.Enemies
         private readonly List<WaveEvent> events = new List<WaveEvent>();
         private readonly List<Enemy> snapshot = new List<Enemy>();
         private readonly List<ReturnItem> pending = new List<ReturnItem>();
-        private bool running, configured, clearing;
+        private bool running, configured, clearing, bossClearPending;
         private int generation;
         private int startWave = 1; // 일반 빌드에서는 항상 1. 개발 빌드·에디터만 DebugStartWave로 바꾼다.
         private const string FastSpawnKey = "PlumJam.FastSpawn"; // 빠른 진행 마지막 상태(1 = 켜짐). Meta SaveData와 따로 둔다(10/5 T44).
@@ -78,15 +78,36 @@ namespace Game.Enemies
         {
             if (!configured) return;
             EventManager.RoundStarted += StartRound; EventManager.StateChanged += StateChanged; EventManager.FastSpawnToggleRequested += OnFastSpawnToggleRequested;
+            EventManager.EnemyKilled += OnEnemyKilled;
             SetRunning(GameManager.Instance != null && GameManager.Instance.State == GameState.Playing);
         }
         private void OnDisable()
         {
             EventManager.RoundStarted -= StartRound; EventManager.StateChanged -= StateChanged; EventManager.FastSpawnToggleRequested -= OnFastSpawnToggleRequested;
-            SetRunning(false); if (configured) { DespawnAll(); schedule.Reset(); }
+            EventManager.EnemyKilled -= OnEnemyKilled;
+            SetRunning(false); bossClearPending = false; if (configured) { DespawnAll(); schedule.Reset(); }
+        }
+        // 보스 클리어(10/29 피드백): 보스 웨이브에서 보스가 처치되면 다음 Update에 남은 적을 같이 처치하고 웨이브를 끝낸다.
+        // 처치 이벤트 안에서 다른 적을 바로 처치하면 이벤트가 겹쳐 순서가 꼬이므로 표시만 하고 미룬다.
+        private void OnEnemyKilled(Vector3 position, int reward, bool isBoss)
+        {
+            if (isBoss && running && schedule.IsBossWave && !schedule.IsIntermission) bossClearPending = true;
+        }
+        private void ClearBossWave()
+        {
+            bossClearPending = false;
+            // 남은 적은 처치 처리(사망 효과·보상). ReceiveHit 중 목록이 바뀌므로 사본으로 돈다.
+            snapshot.Clear(); snapshot.AddRange(registry.Alive);
+            foreach (var enemy in snapshot) if (enemy != null && enemy.IsAlive) enemy.ReceiveHit(Math.Max(1, enemy.Hp));
+            snapshot.Clear();
+            events.Clear();
+            if (!schedule.BossDefeated(events)) return;
+            EventManager.RaiseBossCleared(schedule.Wave);   // WaveCleared보다 먼저: 배너가 'BOSS CLEAR!'로 띄우게
+            Apply(true);
         }
         private void StartRound()
         {
+            bossClearPending = false;
             DespawnAll(); schedule.Reset();
             foreach (var data in waveData.Normals) PoolFor(data);
             if (schedule.Rules.BossEvery > 0) PoolFor(waveData.Boss);
@@ -112,6 +133,7 @@ namespace Game.Enemies
         private void Update()
         {
             if (!running || !configured) return;
+            if (bossClearPending) ClearBossWave();
             // 필드가 비었는지는 이번 프레임 일정을 처리하기 전 값(처치·방어선 도달로 빠진 적 반영). 쉬는 시간·소탕 판정은 WaveSchedule이 한다.
             events.Clear(); schedule.Tick(Time.deltaTime, registry.Alive.Count == 0, fastSpawn, events); Apply(true);
         }
