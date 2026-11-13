@@ -9,8 +9,8 @@ namespace Game.Enemies
     /// <summary>
     /// WaveData의 웨이브 일정(WaveSchedule)대로 EnemyData별 풀에서 적을 스폰한다(T14·T19). RoundStarted에 1웨이브를 시작하고 Playing일 때만 scaled dt로 진행한다.
     /// 웨이브마다 EventManager.WaveStarted(wave, isBoss)를 한 번, 그 웨이브의 스폰보다 먼저 발행한다(1웨이브는 RoundStarted 처리 중에 바로).
-    /// 10/5 T44: 필드가 비었는지(EnemyRegistry.Alive)와 빠른 진행 여부를 일정에 넘겨 소탕 → WaveCleared·WaveCountdown(쉬는 시간) → WaveStarted로 진행한다.
-    /// 빠른 진행은 FastSpawnToggleRequested로 바꾸고(Playing일 때만) FastSpawnChanged로 알린다. 마지막 상태는 별도 PlayerPrefs 키에 기억한다(Meta 저장과 무관, 처음엔 꺼짐).
+    /// 10/5 T44: 필드가 비었는지(EnemyRegistry.Alive)를 일정에 넘겨 소탕 → WaveCleared·WaveCountdown(쉬는 시간) → WaveStarted로 진행한다.
+    /// 빠른 진행은 FastSpawnToggleRequested로 바꾸고(Playing일 때만) FastSpawnChanged로 알린다(배속 적용은 GameManager의 timeScale, 11/14). 마지막 상태는 별도 PlayerPrefs 키에 기억한다(Meta 저장과 무관, 처음엔 꺼짐).
     /// </summary>
     public sealed class EnemySpawner : MonoBehaviour, IEnemySpawner
     {
@@ -149,7 +149,8 @@ namespace Game.Enemies
             if (!running || !configured) return;
             if (bossClearPending) ClearBossWave();
             // 필드가 비었는지는 이번 프레임 일정을 처리하기 전 값(처치·방어선 도달로 빠진 적 반영). 쉬는 시간·소탕 판정은 WaveSchedule이 한다.
-            events.Clear(); schedule.Tick(Time.deltaTime, registry.Alive.Count == 0, fastSpawn, events); Apply(true);
+            // 빠른 진행은 GameManager가 timeScale(전체 배속)로 처리한다(11/14). 스폰 시계를 따로 빠르게 하면 겹쳐서 false.
+            events.Clear(); schedule.Tick(Time.deltaTime, registry.Alive.Count == 0, false, events); Apply(true);
         }
         // 일정 항목을 순서대로 처리한다(WaveStarted 발행 → 그 웨이브의 스폰). 처리 중 라운드 정리(DespawnAll)가 끼어들거나,
         // Update에서 온 경우 정지(running = false)되면 남은 항목은 버린다(T14와 같음).

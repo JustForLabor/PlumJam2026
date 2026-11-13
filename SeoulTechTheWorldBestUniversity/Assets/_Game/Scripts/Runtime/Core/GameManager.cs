@@ -15,7 +15,7 @@ namespace Game.Core
     ///   Playing→GameOver: PlayerDefeated → StateChanged → RoundEnded(LastResult)
     ///   Paused·GameOver→Menu: MenuRequested → StateChanged
     /// Paused에서 Restart·Menu는 중도 포기라 RoundEnded가 없다(번 재화는 유지, 결과 화면 없음).
-    /// 전환마다 히트스톱을 취소하고 timeScale을 맞춘다(Paused만 0, 나머지 1). 표에 없는 요청(같은 프레임 중복 포함)은 조용히 무시한다.
+    /// 전환마다 히트스톱을 취소하고 timeScale을 맞춘다(TimeScaleRule: Paused 0, 빠른 진행 중 Playing은 fastTimeScale, 나머지 1). 표에 없는 요청(같은 프레임 중복 포함)은 조용히 무시한다.
     /// 전환 이벤트를 보내는 도중에 구독자가 다시 요청하면, 현재 전환의 이벤트가 모두 나간 뒤 들어온 순서대로 처리한다.
     /// </summary>
     [DefaultExecutionOrder(-100)]
@@ -26,6 +26,11 @@ namespace Game.Core
 
         [Tooltip("히트스톱 중 Time.timeScale. 0 = 완전 정지.")]
         [SerializeField] private float hitStopTimeScale = 0f;
+
+        [Tooltip("빠른 진행(▶▶·F)일 때 Playing의 Time.timeScale(11/14: 게임 전체 배속). 1 이상.")]
+        [SerializeField] private float fastTimeScale = 2f;
+
+        private bool fast; // 빠른 진행 현재 값(FastSpawnChanged, EnemySpawner가 저장·발행)
 
         private enum FlowRequest { Boot, Start, Pause, Resume, Restart, Menu, Defeat }
 
@@ -48,6 +53,7 @@ namespace Game.Core
         {
             if (!(maxHitStopSeconds > 0f) || float.IsInfinity(maxHitStopSeconds)) maxHitStopSeconds = 0.3f;
             if (!(hitStopTimeScale >= 0f && hitStopTimeScale < 1f)) hitStopTimeScale = 0f;
+            if (!(fastTimeScale >= 1f) || float.IsInfinity(fastTimeScale)) fastTimeScale = 2f;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -67,6 +73,7 @@ namespace Game.Core
             if (!(hitStopTimeScale >= 0f && hitStopTimeScale < 1f))
                 throw new InvalidOperationException(
                     $"[Core] hitStopTimeScale({hitStopTimeScale})은 0 이상 1 미만이어야 합니다(0 = 완전 정지). GameManager 인스펙터를 확인하세요.");
+            TimeScaleRule.For(GameState.Playing, true, fastTimeScale); // fastTimeScale 검사(잘못되면 예외)
             var timer = new HitStopTimer(maxHitStopSeconds);
 
             Instance = this;
@@ -87,6 +94,7 @@ namespace Game.Core
             EventManager.RestartRequested += OnRestartRequested;
             EventManager.MenuRequested += OnMenuRequested;
             EventManager.PlayerDefeated += OnPlayerDefeated;
+            EventManager.FastSpawnChanged += OnFastChanged;
         }
 
         private void OnDisable()
@@ -99,6 +107,7 @@ namespace Game.Core
             EventManager.RestartRequested -= OnRestartRequested;
             EventManager.MenuRequested -= OnMenuRequested;
             EventManager.PlayerDefeated -= OnPlayerDefeated;
+            EventManager.FastSpawnChanged -= OnFastChanged;
         }
 
         private void Start()
@@ -135,8 +144,17 @@ namespace Game.Core
             if (State != GameState.Playing) return;
             roundStats.Tick(Time.deltaTime);
             if (hitStop.IsActive && hitStop.Tick(Time.unscaledDeltaTime))
-                Time.timeScale = 1f;
+                Time.timeScale = CurrentScale(State);
         }
+
+        // 빠른 진행 토글. Playing이면 바로 반영하되 히트스톱 중이면 끝날 때 반영된다.
+        private void OnFastChanged(bool on)
+        {
+            fast = on;
+            if (State == GameState.Playing && !hitStop.IsActive) Time.timeScale = CurrentScale(State);
+        }
+
+        private float CurrentScale(GameState state) => TimeScaleRule.For(state, fast, fastTimeScale);
 
         /// <summary>
         /// 히트스톱 요청(초). 인자 검사는 상태와 관계없이 먼저 한다: 음수·NaN·무한대는 호출한 쪽 버그라 예외.
@@ -240,7 +258,7 @@ namespace Game.Core
         {
             GameState from = State;
             hitStop.Cancel();
-            Time.timeScale = next == GameState.Paused ? 0f : 1f;
+            Time.timeScale = CurrentScale(next);
             State = next;
             return from;
         }
