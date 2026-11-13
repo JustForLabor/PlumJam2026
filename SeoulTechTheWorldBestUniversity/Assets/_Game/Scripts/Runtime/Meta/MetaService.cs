@@ -114,7 +114,7 @@ namespace Game.Meta
         private void OnWaveStarted(int wave, bool isBoss)
         {
             if (wave < 1) { Debug.LogWarning($"[Meta] WaveStarted의 웨이브가 {wave}입니다. EnemySpawner를 확인하세요.", this); return; }
-            progress.OnWaveStarted(wave);
+            if (progress.OnWaveStarted(wave)) EventManager.RaiseCheckpointUnlocked(wave);
         }
         private void OnDestroy()
         {
