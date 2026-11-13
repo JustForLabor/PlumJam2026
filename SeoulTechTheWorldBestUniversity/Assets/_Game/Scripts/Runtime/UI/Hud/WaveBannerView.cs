@@ -9,6 +9,7 @@ namespace Game.UI
     ///   WaveCleared → 'WAVE N CLEAR!' 팝 + 카운트다운 숫자(쉬는 시간 올림, 3). 바로 앞에 같은 웨이브의 BossCleared가 왔으면 빨간 'BOSS CLEAR!'를 더 크게 팝(10/29)
     ///   WaveCountdown → 'NEXT WAVE N+1' + 숫자(2·1), 다음이 보스면 빨간 'BOSS'
     ///   WaveStarted(라운드 첫 웨이브 제외) → 'WAVE N'(보스면 빨간 'BOSS WAVE N' + 아래 '보스를 처치하세요!')을 잠깐 보이고 숨김
+    ///   CheckpointUnlocked(11/13) → 'WAVE N' + 아래 노란 '세이브포인트 해금! 다음 판부터 WN에서 시작'을 조금 길게
     /// 시간은 scaled(일시정지·히트스톱 중 멈춤, 쉬는 시간과 같은 시계). RoundStarted·Menu·GameOver에서 숨긴다.
     /// </summary>
     public sealed class WaveBannerView : MonoBehaviour
@@ -28,6 +29,11 @@ namespace Game.UI
         [SerializeField] private string bossWaveFormat = "BOSS WAVE {0}";
         [Tooltip("보스 웨이브 시작 배너 아래 글자(11/13: 보스를 잡아야 다음 웨이브, 닿으면 즉시 패배)")]
         [SerializeField] private string bossWaveHint = "보스를 처치하세요!";
+        [Tooltip("세이브포인트 해금 웨이브 시작 배너 아래 글자(11/13). {0} = 해금된 시작 웨이브")]
+        [SerializeField] private string checkpointHintFormat = "세이브포인트 해금! 다음 판부터 W{0}에서 시작";
+        [SerializeField] private Color checkpointColor = new Color(1f, 0.82f, 0.3f);
+        [Tooltip("세이브포인트 해금 배너를 보이는 시간(초, scaled). 글이 길어 웨이브 시작 배너보다 길게")]
+        [SerializeField, Min(0.1f)] private float checkpointBannerSeconds = 2.5f;
         [SerializeField] private Color normalColor = Color.white;
         [SerializeField] private Color bossColor = new Color(1f, 0.25f, 0.2f);
         [Tooltip("웨이브 시작 배너를 보이는 시간(초, scaled).")]
@@ -42,6 +48,7 @@ namespace Game.UI
         private float popFrom = 1f;
         private int roundStartFrame = -1;
         private int bossClearedWave;   // BossCleared로 받은 웨이브. 바로 뒤 같은 웨이브의 WaveCleared를 'BOSS CLEAR!'로 띄운다
+        private int unlockedWave;      // 이번 판에 해금된 세이브포인트. WaveStarted·CheckpointUnlocked 어느 쪽이 먼저 와도 해금 배너가 남게
 
         private void Awake()
         {
@@ -59,6 +66,7 @@ namespace Game.UI
             EventManager.BossCleared += OnBossCleared;
             EventManager.WaveCountdown += OnWaveCountdown;
             EventManager.WaveStarted += OnWaveStarted;
+            EventManager.CheckpointUnlocked += OnCheckpointUnlocked;
             EventManager.RoundStarted += OnRoundStarted;
             EventManager.StateChanged += OnStateChanged;
         }
@@ -69,6 +77,7 @@ namespace Game.UI
             EventManager.BossCleared -= OnBossCleared;
             EventManager.WaveCountdown -= OnWaveCountdown;
             EventManager.WaveStarted -= OnWaveStarted;
+            EventManager.CheckpointUnlocked -= OnCheckpointUnlocked;
             EventManager.RoundStarted -= OnRoundStarted;
             EventManager.StateChanged -= OnStateChanged;
             if (group != null) Hide();
@@ -114,10 +123,19 @@ namespace Game.UI
         {
             // 라운드 첫 웨이브는 배너 없이 바로 시작(RoundStarted와 같은 프레임). 순서가 어느 쪽이든 숨김으로 끝난다.
             if (Time.frameCount == roundStartFrame) { Hide(); return; }
+            if (wave == unlockedWave) { ShowCheckpoint(wave); return; }
             Show(string.Format(isBoss ? bossWaveFormat : waveFormat, wave), isBoss ? bossColor : normalColor, isBoss ? bossWaveHint : "", "", startBannerSeconds);
         }
 
-        private void OnRoundStarted() { roundStartFrame = Time.frameCount; Hide(); }
+        private void OnCheckpointUnlocked(int startWave) { unlockedWave = startWave; ShowCheckpoint(startWave); }
+
+        private void ShowCheckpoint(int wave)
+        {
+            Show(string.Format(waveFormat, wave), normalColor, string.Format(checkpointHintFormat, wave), "", checkpointBannerSeconds);
+            detail.color = checkpointColor;
+        }
+
+        private void OnRoundStarted() { roundStartFrame = Time.frameCount; unlockedWave = 0; Hide(); }
 
         private void OnStateChanged(GameState from, GameState to)
         {
