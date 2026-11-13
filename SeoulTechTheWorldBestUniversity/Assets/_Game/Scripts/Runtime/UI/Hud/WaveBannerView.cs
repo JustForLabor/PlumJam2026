@@ -8,7 +8,7 @@ namespace Game.UI
     /// 화면 중앙 웨이브 배너(10/5 T44). 표시만 하고 입력을 막지 않는다(CanvasGroup·글자 모두 레이캐스트 끔).
     ///   WaveCleared → 'WAVE N CLEAR!' 팝 + 카운트다운 숫자(쉬는 시간 올림, 3). 바로 앞에 같은 웨이브의 BossCleared가 왔으면 빨간 'BOSS CLEAR!'를 더 크게 팝(10/29)
     ///   WaveCountdown → 'NEXT WAVE N+1' + 숫자(2·1), 다음이 보스면 빨간 'BOSS'
-    ///   WaveStarted(라운드 첫 웨이브 제외) → 'WAVE N'(보스면 빨간 'BOSS WAVE N')을 잠깐 보이고 숨김
+    ///   WaveStarted(라운드 첫 웨이브 제외) → 'WAVE N'(보스면 빨간 'BOSS WAVE N' + 아래 '보스를 처치하세요!')을 잠깐 보이고 숨김
     /// 시간은 scaled(일시정지·히트스톱 중 멈춤, 쉬는 시간과 같은 시계). RoundStarted·Menu·GameOver에서 숨긴다.
     /// </summary>
     public sealed class WaveBannerView : MonoBehaviour
@@ -26,6 +26,8 @@ namespace Game.UI
         [SerializeField] private string bossTag = "BOSS";
         [SerializeField] private string waveFormat = "WAVE {0}";
         [SerializeField] private string bossWaveFormat = "BOSS WAVE {0}";
+        [Tooltip("보스 웨이브 시작 배너 아래 글자(11/13: 보스를 잡아야 다음 웨이브, 닿으면 즉시 패배)")]
+        [SerializeField] private string bossWaveHint = "보스를 처치하세요!";
         [SerializeField] private Color normalColor = Color.white;
         [SerializeField] private Color bossColor = new Color(1f, 0.25f, 0.2f);
         [Tooltip("웨이브 시작 배너를 보이는 시간(초, scaled).")]
@@ -112,7 +114,7 @@ namespace Game.UI
         {
             // 라운드 첫 웨이브는 배너 없이 바로 시작(RoundStarted와 같은 프레임). 순서가 어느 쪽이든 숨김으로 끝난다.
             if (Time.frameCount == roundStartFrame) { Hide(); return; }
-            Show(string.Format(isBoss ? bossWaveFormat : waveFormat, wave), isBoss ? bossColor : normalColor, "", "", startBannerSeconds);
+            Show(string.Format(isBoss ? bossWaveFormat : waveFormat, wave), isBoss ? bossColor : normalColor, isBoss ? bossWaveHint : "", "", startBannerSeconds);
         }
 
         private void OnRoundStarted() { roundStartFrame = Time.frameCount; Hide(); }
