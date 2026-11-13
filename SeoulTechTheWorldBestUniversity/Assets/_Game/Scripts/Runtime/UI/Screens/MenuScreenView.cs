@@ -17,6 +17,8 @@ namespace Game.UI
         [SerializeField] private Button shopButton;
         // T32: UIRoot 프리팹에서 ShopScreen.Open을 연결한다(UI가 Meta 클래스를 직접 참조하지 않음).
         [SerializeField] private UnityEvent shopRequested = new UnityEvent();
+        [Tooltip("선택. PC 조작키 안내 문구(11/13). 모바일(Application.isMobilePlatform)에서는 숨긴다")]
+        [SerializeField] private GameObject pcKeyHint;
         private readonly DoubleBackExit backExit = new DoubleBackExit();
         private UIScreenPanel menuPanel;
         private CanvasGroup[] overlayGroups;
@@ -26,6 +28,7 @@ namespace Game.UI
             var canvas = GetComponentInParent<Canvas>();
             overlayGroups = canvas != null ? canvas.GetComponentsInChildren<CanvasGroup>(true) : new CanvasGroup[0];
             UiBindings.Required(this, startButton, guideButton, shopButton, menuPanel);
+            if (pcKeyHint != null) pcKeyHint.SetActive(!Application.isMobilePlatform);
         }
         private void OnEnable()
         {
